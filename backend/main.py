@@ -1,27 +1,64 @@
+import json
 import logging
+import os
 from pathlib import Path
 from typing import Any
 
 import pymupdf
 from fastapi import FastAPI, File, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, Response
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import FileResponse, Response, StreamingResponse
 from pydantic import BaseModel, Field
-
-try:
-    from dotenv import load_dotenv
-
-    load_dotenv()
-except ImportError:
-    pass
-
-from backend.analyzer import (
-    analyze_pages,
-    answer_document_question,
-    get_ai_provider_info,
-)
 
 logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("morphai.api")
+
+BASE_DIR = Path(__file__).resolve().parent.parent
+ENV_PATH = BASE_DIR / ".env"
+
+
+def _load_local_env(env_path: Path) -> None:
+    """Load key=value pairs from the project root .env without exposing secrets."""
+    exists = env_path.is_file()
+    logger.info("Checking .env at %s (exists=%s)", env_path, exists)
+    if exists:
+        try:
+            from dotenv import load_dotenv
+
+            load_dotenv(dotenv_path=env_path, override=False)
+        except ImportError:
+            for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+                line = raw_line.strip()
+                if not line or line.startswith("#") or "=" not in line:
+                    continue
+                key, value = line.split("=", 1)
+                key = key.strip()
+                value = value.strip().strip('"').strip("'")
+                if key and key not in os.environ:
+                    os.environ[key] = value
+
+    gemini_key_loaded = bool((os.getenv("GEMINI_API_KEY") or "").strip())
+    gemini_model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+    ai_timeout = (os.getenv("AI_TIMEOUT_SECONDS") or "30").strip()
+    logger.info(
+        "Environment config: GEMINI_API_KEY_loaded=%s, GEMINI_MODEL=%s, AI_TIMEOUT_SECONDS=%s",
+        gemini_key_loaded,
+        gemini_model,
+        ai_timeout,
+    )
+
+
+_load_local_env(ENV_PATH)
+
+from backend.analyzer import (
+    ChatConfigurationError,
+    ChatUpstreamError,
+    analyze_pages,
+    answer_document_question,
+    generate_chatbot_reply,
+    get_ai_provider_info,
+    stream_chatbot_reply,
+)
 
 app = FastAPI(
     title="Morph AI API",
@@ -29,7 +66,13 @@ app = FastAPI(
     version="1.1.0",
 )
 
-BASE_DIR = Path(__file__).resolve().parent.parent
+app.add_middleware(
+    CORSMiddleware,
+    allow_origin_regex=r"^(https?://(localhost|127\.0\.0\.1)(:\d+)?|null)$",
+    allow_credentials=False,
+    allow_methods=["GET", "POST", "OPTIONS"],
+    allow_headers=["Content-Type"],
+)
 
 MAX_FILE_SIZE = 15 * 1024 * 1024
 MAX_PAGES = 100
@@ -57,6 +100,21 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=2, max_length=500)
     pages: list[PagePayload] = Field(min_length=1, max_length=MAX_PAGES)
     history: list[HistoryTurn] = Field(default_factory=list, max_length=10)
+
+
+class FileContextPayload(BaseModel):
+    filename: str = Field(max_length=255)
+    file_type: str = Field(default="text", max_length=64)
+    page_count: int | None = None
+    content: str = Field(default="", max_length=50_000)
+
+
+class ChatRequest(BaseModel):
+    message: str = Field(min_length=1, max_length=2000)
+    conversation_id: str | None = Field(default=None, max_length=128)
+    history: list[HistoryTurn] = Field(default_factory=list, max_length=12)
+    language: str = Field(default="auto", max_length=40)
+    file_context: FileContextPayload | None = None
 
 
 @app.middleware("http")
@@ -254,3 +312,151 @@ def ask_document(payload: AskRequest):
         "success": True,
         **result,
     }
+
+
+# -----------------------------------
+# MULTILINGUAL CHATBOT & FILE DEMO
+# -----------------------------------
+
+ALLOWED_CHAT_TEXT_EXTS = {
+    ".txt", ".md", ".csv", ".json", ".html", ".htm", ".css",
+    ".js", ".ts", ".py", ".xml", ".yaml", ".yml", ".log",
+}
+
+
+@app.post("/api/chat/upload")
+def upload_chat_file(file: UploadFile = File(...)):
+    raw_name = file.filename or "document.txt"
+    filename = Path(raw_name).name or "document.txt"
+    suffix = Path(filename).suffix.lower()
+
+    if suffix != ".pdf" and suffix not in ALLOWED_CHAT_TEXT_EXTS:
+        raise HTTPException(
+            status_code=400,
+            detail="Supported file types: PDF, TXT, MD, CSV, JSON, HTML, CSS, JS, PY, YAML, XML, LOG.",
+        )
+
+    try:
+        data = file.file.read(MAX_FILE_SIZE + 1)
+    finally:
+        file.file.close()
+
+    if not data:
+        raise HTTPException(status_code=400, detail="The uploaded file is empty.")
+    if len(data) > MAX_FILE_SIZE:
+        raise HTTPException(status_code=413, detail="Maximum file size is 15 MB.")
+
+    page_count: int | None = None
+    if suffix == ".pdf":
+        if not data.startswith(b"%PDF-"):
+            raise HTTPException(status_code=400, detail="Invalid PDF document.")
+        try:
+            with pymupdf.open(stream=data, filetype="pdf") as doc:
+                if doc.needs_pass:
+                    raise HTTPException(status_code=400, detail="Password-protected PDFs are not supported.")
+                if len(doc) == 0:
+                    raise HTTPException(status_code=400, detail="This PDF contains no pages.")
+                if len(doc) > MAX_PAGES:
+                    raise HTTPException(status_code=400, detail="Maximum 100 pages supported.")
+                page_count = len(doc)
+                chunks = [
+                    f"[Page {idx + 1}] {page.get_text(sort=True).strip()}"
+                    for idx, page in enumerate(doc)
+                    if page.get_text(sort=True).strip()
+                ]
+                content = "\n\n".join(chunks)
+        except HTTPException:
+            raise
+        except Exception:
+            logger.exception("Failed to parse PDF for chat: %s", filename)
+            raise HTTPException(status_code=400, detail="Unable to read this PDF document.")
+        file_type = "pdf"
+    else:
+        if b"\x00" in data[:4096]:
+            raise HTTPException(
+                status_code=400,
+                detail="Binary files are not supported for text demonstration.",
+            )
+        content = data.decode("utf-8", errors="replace").strip()
+        file_type = suffix.lstrip(".") or "text"
+
+    if not content:
+        raise HTTPException(
+            status_code=400,
+            detail="No readable text was found in this file.",
+        )
+
+    return {
+        "success": True,
+        "filename": filename,
+        "file_type": file_type,
+        "size_bytes": len(data),
+        "page_count": page_count,
+        "content": content[:40_000],
+    }
+
+
+@app.post("/api/chat")
+def chat(payload: ChatRequest):
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Please enter a message.")
+
+    history = [{"role": turn.role, "content": turn.content} for turn in payload.history]
+    file_ctx = payload.file_context.model_dump() if payload.file_context else None
+    try:
+        result = generate_chatbot_reply(
+            message,
+            history=history,
+            language=payload.language,
+            file_context=file_ctx,
+            conversation_id=payload.conversation_id,
+        )
+    except ChatConfigurationError as exc:
+        raise HTTPException(status_code=503, detail=str(exc)) from exc
+    except ChatUpstreamError as exc:
+        raise HTTPException(status_code=exc.status_code, detail=str(exc)) from exc
+
+    return {"success": True, **result}
+
+
+@app.post("/api/chat/stream")
+def chat_stream(payload: ChatRequest):
+    message = payload.message.strip()
+    if not message:
+        raise HTTPException(status_code=400, detail="Please enter a message.")
+
+    if not (os.getenv("GEMINI_API_KEY") or "").strip():
+        raise HTTPException(
+            status_code=503,
+            detail="Gemini API key is not configured. Please set GEMINI_API_KEY in your .env file.",
+        )
+
+    history = [{"role": turn.role, "content": turn.content} for turn in payload.history]
+    file_ctx = payload.file_context.model_dump() if payload.file_context else None
+
+    def event_stream():
+        try:
+            for chunk in stream_chatbot_reply(
+                message,
+                history=history,
+                language=payload.language,
+                file_context=file_ctx,
+                conversation_id=payload.conversation_id,
+            ):
+                yield f"data: {json.dumps({'delta': chunk})}\n\n"
+        except (ChatConfigurationError, ChatUpstreamError) as exc:
+            yield f"data: {json.dumps({'error': str(exc)})}\n\n"
+        except Exception:
+            logger.exception("Unexpected error during chat streaming")
+            yield f"data: {json.dumps({'error': 'An unexpected server error occurred.'})}\n\n"
+        yield "data: [DONE]\n\n"
+
+    return StreamingResponse(
+        event_stream(),
+        media_type="text/event-stream",
+        headers={
+            "Cache-Control": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )

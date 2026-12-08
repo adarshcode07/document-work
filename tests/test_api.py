@@ -185,18 +185,134 @@ def test_ask_endpoint_grounded_answers_and_validation():
 
 
 def test_ai_rate_limit_gracefully_falls_back_to_local():
+    from google.genai.errors import APIError
+
     pages = [{"page": 1, "text": "Notice period is 45 days written notice before vacating."}]
-    rate_limit_err = urllib.error.HTTPError(
-        url="https://api.openai.com/v1/chat/completions",
-        code=429,
-        msg="Too Many Requests",
-        hdrs=None,
-        fp=None,
+    rate_limit_err = APIError(429, {"error": {"message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}})
+    with patch.dict(os.environ, {"GEMINI_API_KEY": "gm-test-dummy"}, clear=False):
+        with patch("google.genai.Client") as client_cls:
+            client_cls.return_value.models.generate_content.side_effect = rate_limit_err
+            result = analyzer.answer_document_question("What is the notice period?", pages)
+            assert result["page"] == 1
+            assert "45 days" in result["answer"]
+            assert result["method"] == "Local grounded extraction"
+
+
+def test_chat_upload_text_and_pdf():
+    # Text file upload
+    res = client.post(
+        "/api/chat/upload",
+        files={"file": ("notes.md", b"# Morph AI\nThis is a sample markdown file.", "text/markdown")},
     )
-    with patch.dict(os.environ, {"OPENAI_API_KEY": "sk-test-dummy"}, clear=False):
-        with patch("backend.analyzer.urllib.request.urlopen", side_effect=rate_limit_err):
-            with patch("backend.analyzer.time.sleep", return_value=None):
-                result = analyzer.answer_document_question("What is the notice period?", pages)
-                assert result["page"] == 1
-                assert "45 days" in result["answer"]
-                assert result["method"] == "Local grounded extraction"
+    assert res.status_code == 200
+    data = res.json()
+    assert data["success"] is True
+    assert data["filename"] == "notes.md"
+    assert data["file_type"] == "md"
+    assert "Morph AI" in data["content"]
+
+    # PDF file upload
+    pdf_bytes = make_pdf_bytes(["Page 1 content for chatbot demo."])
+    res_pdf = client.post(
+        "/api/chat/upload",
+        files={"file": ("demo.pdf", pdf_bytes, "application/pdf")},
+    )
+    assert res_pdf.status_code == 200
+    pdf_data = res_pdf.json()
+    assert pdf_data["file_type"] == "pdf"
+    assert pdf_data["page_count"] == 1
+    assert "Page 1 content" in pdf_data["content"]
+
+    # Unsupported extension rejected
+    bad = client.post(
+        "/api/chat/upload",
+        files={"file": ("binary.exe", b"MZ", "application/octet-stream")},
+    )
+    assert bad.status_code == 400
+
+
+def test_chat_and_stream_endpoints_with_mocked_gemini():
+    from types import SimpleNamespace
+    from unittest.mock import MagicMock
+
+    analyzer.CONVERSATION_STORE.clear()
+    mock_client = MagicMock()
+    mock_client.models.generate_content.return_value = SimpleNamespace(
+        text="Hola! MorphAI te ayuda a entender documentos."
+    )
+
+    with patch.dict(os.environ, {"GEMINI_API_KEY": "gm-test-dummy", "GEMINI_MODEL": "gemini-2.5-flash"}, clear=False):
+        with patch("google.genai.Client", return_value=mock_client):
+            res = client.post(
+                "/api/chat",
+                json={
+                    "message": "Describe MorphAI",
+                    "conversation_id": "session-a",
+                    "language": "Spanish",
+                    "history": [{"role": "user", "content": "Hi"}, {"role": "assistant", "content": "Hello!"}],
+                    "file_context": {
+                        "filename": "sample.txt",
+                        "file_type": "txt",
+                        "content": "Sample file content",
+                    },
+                },
+            )
+            assert res.status_code == 200
+            body = res.json()
+            assert body["success"] is True
+            assert "MorphAI" in body["response"]
+            assert body["conversation_id"] == "session-a"
+            assert body["language"] == "Spanish"
+            assert body["provider"] == "gemini"
+            assert body["model"] == "gemini-2.5-flash"
+
+            # Verify session memory isolation: session-a stored turn, session-b is empty
+            assert len(analyzer.CONVERSATION_STORE["session-a"]) == 2
+            assert "session-b" not in analyzer.CONVERSATION_STORE
+
+    with patch("backend.main.stream_chatbot_reply", return_value=iter(["Hello ", "from MorphAI!"])):
+        with patch.dict(os.environ, {"GEMINI_API_KEY": "gm-test-dummy"}, clear=False):
+            stream_res = client.post(
+                "/api/chat/stream",
+                json={"message": "Hello", "conversation_id": "session-a", "language": "auto"},
+            )
+            assert stream_res.status_code == 200
+            assert "Hello " in stream_res.text
+            assert "from MorphAI!" in stream_res.text
+            assert "[DONE]" in stream_res.text
+
+
+def test_chat_missing_api_key_and_upstream_error():
+    from google.genai.errors import APIError
+
+    with patch.dict(os.environ, {"GEMINI_API_KEY": ""}, clear=False):
+        res = client.post("/api/chat", json={"message": "Hello"})
+        assert res.status_code == 503
+        assert "GEMINI_API_KEY" in res.json()["detail"]
+
+        stream_res = client.post("/api/chat/stream", json={"message": "Hello"})
+        assert stream_res.status_code == 503
+        assert "GEMINI_API_KEY" in stream_res.json()["detail"]
+
+    auth_err = APIError(401, {"error": {"message": "API_KEY_INVALID gm-secret-123", "status": "UNAUTHENTICATED"}})
+    quota_err = APIError(429, {"error": {"message": "Quota exceeded", "status": "RESOURCE_EXHAUSTED"}})
+    model_err = APIError(404, {"error": {"message": "Model not found", "status": "NOT_FOUND"}})
+
+    with patch.dict(os.environ, {"GEMINI_API_KEY": "gm-invalid-secret"}, clear=False):
+        with patch("google.genai.Client") as client_cls:
+            client_cls.return_value.models.generate_content.side_effect = auth_err
+            err_res = client.post("/api/chat", json={"message": "Hello"})
+            assert err_res.status_code == 502
+            detail = err_res.json()["detail"]
+            assert "invalid or unauthorized" in detail.lower()
+            assert "gm-invalid-secret" not in detail
+            assert "gm-secret-123" not in detail
+
+            client_cls.return_value.models.generate_content.side_effect = quota_err
+            quota_res = client.post("/api/chat", json={"message": "Hello"})
+            assert quota_res.status_code == 429
+
+            client_cls.return_value.models.generate_content.side_effect = model_err
+            model_res = client.post("/api/chat", json={"message": "Hello"})
+            assert model_res.status_code == 502
+            assert "model" in model_res.json()["detail"].lower()

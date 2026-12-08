@@ -7,4 +7,4 @@ uploads/
 .venv/
 __pycache__/
 .env
-*.pyc
+*.pyc.env

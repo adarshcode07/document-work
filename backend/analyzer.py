@@ -434,86 +434,35 @@ def answer_question_locally(question: str, pages: list[dict[str, Any]]) -> dict[
 
 def get_ai_provider_info() -> tuple[str | None, str | None]:
     """Return active configured AI provider name and model without exposing secrets."""
-    if os.getenv("OPENAI_API_KEY"):
-        return "openai", os.getenv("OPENAI_MODEL", "gpt-4o-mini")
-    if os.getenv("GEMINI_API_KEY"):
-        return "gemini", os.getenv("GEMINI_MODEL", "gemini-2.0-flash")
+    if (os.getenv("GEMINI_API_KEY") or "").strip():
+        model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+        return "gemini", model
     return None, None
 
 
 def _call_ai_chat(messages: list[dict[str, str]], max_tokens: int = 500) -> str | None:
-    provider, model = get_ai_provider_info()
-    if not provider or not model:
+    """Run a Gemini completion for MorphDocs summaries/Q&A, returning None on failure for local fallback."""
+    provider, _ = get_ai_provider_info()
+    if provider != "gemini":
         return None
 
     try:
-        timeout = float(os.getenv("AI_TIMEOUT_SECONDS", "15"))
-    except ValueError:
-        timeout = 15.0
-
-    for attempt in range(3):
-        try:
-            if provider == "openai":
-                base_url = os.getenv("OPENAI_BASE_URL", "https://api.openai.com/v1").rstrip("/")
-                url = f"{base_url}/chat/completions"
-                payload = json.dumps({
-                    "model": model,
-                    "messages": messages,
-                    "temperature": 0.2,
-                    "max_tokens": max_tokens,
-                }).encode("utf-8")
-                req = urllib.request.Request(
-                    url,
-                    data=payload,
-                    headers={
-                        "Content-Type": "application/json",
-                        "Authorization": f"Bearer {os.environ['OPENAI_API_KEY']}",
-                    },
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                return body["choices"][0]["message"]["content"].strip()
-
-            if provider == "gemini":
-                api_key = os.environ["GEMINI_API_KEY"]
-                url = f"https://generativelanguage.googleapis.com/v1beta/models/{model}:generateContent?key={api_key}"
-                system_text = "\n".join(m["content"] for m in messages if m["role"] == "system")
-                contents = [
-                    {
-                        "role": "model" if m["role"] == "assistant" else "user",
-                        "parts": [{"text": m["content"]}],
-                    }
-                    for m in messages
-                    if m["role"] != "system"
-                ]
-                payload_dict: dict[str, Any] = {
-                    "contents": contents,
-                    "generationConfig": {"temperature": 0.2, "maxOutputTokens": max_tokens},
-                }
-                if system_text:
-                    payload_dict["systemInstruction"] = {"parts": [{"text": system_text}]}
-                req = urllib.request.Request(
-                    url,
-                    data=json.dumps(payload_dict).encode("utf-8"),
-                    headers={"Content-Type": "application/json"},
-                    method="POST",
-                )
-                with urllib.request.urlopen(req, timeout=timeout) as resp:
-                    body = json.loads(resp.read().decode("utf-8"))
-                return body["candidates"][0]["content"]["parts"][0]["text"].strip()
-
-        except urllib.error.HTTPError as exc:
-            if exc.code in (429, 500, 502, 503, 504) and attempt < 2:
-                time.sleep(0.8 * (2 ** attempt))
-                continue
-            logger.warning("AI provider returned HTTP %s; falling back to local engine.", exc.code)
-            return None
-        except (urllib.error.URLError, TimeoutError, KeyError, IndexError, ValueError) as exc:
-            logger.warning("AI call failed (%s); falling back to local engine.", type(exc).__name__)
-            return None
-
-    return None
+        client, model = _create_gemini_client()
+        contents, config = _build_gemini_contents_and_config(
+            messages,
+            temperature=0.2,
+            max_output_tokens=max_tokens,
+        )
+        response = client.models.generate_content(
+            model=model,
+            contents=contents,
+            config=config,
+        )
+        text = (getattr(response, "text", None) or "").strip()
+        return text or None
+    except Exception as exc:
+        logger.warning("Gemini MorphDocs call failed (%s); falling back to local engine.", type(exc).__name__)
+        return None
 
 
 def _build_document_context(pages: list[dict[str, Any]], max_chars: int = 12000) -> str:
@@ -641,3 +590,308 @@ def answer_document_question(
         }
 
     return local_result
+
+
+PROJECT_FILES_OVERVIEW = """Morph AI Project Files Overview:
+- index.html: Main landing page introducing Morph AI, MorphDocs, and MorphWeb with hero preview, module cards, and vision section.
+- style.css: Global design system (sage/forest palette) and responsive styling for the landing page and chatbot widget.
+- script.js: Interactive navigation, scroll-sync highlighting, and the multilingual Morph AI chatbot widget.
+- MorphDocs/index.html: PDF upload entry point for MorphDocs with drag-and-drop and sample document launch.
+- MorphDocs/dashboard.html: Document analysis dashboard showing structured insights, clauses, alerts, timeline, and document Q&A.
+- backend/main.py: FastAPI server serving frontend routes and APIs (/api/status, /api/analyze, /api/ask, /api/chat, /api/chat/stream, /api/chat/upload).
+- backend/analyzer.py: PDF text extraction, rule-based legal/financial/timeline extraction, Google Gemini AI integration, and multilingual chatbot logic.
+- tests/test_api.py: Automated pytest suite validating routes, PDF parsing, validation, Q&A, and chatbot endpoints.
+- requirements.txt: Python dependencies (fastapi, uvicorn, python-multipart, pymupdf)."""
+
+
+def build_chatbot_messages(
+    message: str,
+    history: list[dict[str, str]] | None = None,
+    language: str = "auto",
+    file_context: dict[str, Any] | None = None,
+) -> list[dict[str, str]]:
+    """Construct system + context + history + user messages for the Morph AI chatbot."""
+    lang_instruction = (
+        "Automatically detect the language of the user's latest message and reply fluently in that exact same language."
+        if not language or language.lower() == "auto"
+        else f"Reply fluently in {language}, regardless of the input language, unless the user explicitly asks for another language."
+    )
+
+    system_prompt = (
+        "You are Morph AI Assistant, a friendly, knowledgeable, and uninterrupted multilingual AI chatbot "
+        "embedded in the Morph AI platform.\n"
+        "Capabilities:\n"
+        "1. Answer any question clearly and completely—whether about Morph AI (MorphDocs, MorphWeb), "
+        "general knowledge, coding, documents, or anything the user asks.\n"
+        "2. When asked about Morph AI's files or when a user attaches/uploads a file, briefly demonstrate the file: "
+        "state its type/purpose, summarize its key sections or contents in clear bullet points, and highlight anything important.\n"
+        "3. Keep explanations well-structured, concise yet complete, and easy to read.\n"
+        f"4. Language rule: {lang_instruction}\n\n"
+        f"{PROJECT_FILES_OVERVIEW}"
+    )
+
+    messages: list[dict[str, str]] = [{"role": "system", "content": system_prompt}]
+
+    if file_context and file_context.get("content"):
+        fname = str(file_context.get("filename", "uploaded-file"))
+        ftype = str(file_context.get("file_type", "text"))
+        pages = file_context.get("page_count")
+        page_info = f", {pages} page(s)" if pages else ""
+        content = str(file_context["content"])[:14000]
+        messages.append({
+            "role": "user",
+            "content": (
+                f"Attached file for brief demonstration and Q&A: {fname} ({ftype}{page_info}).\n"
+                f"File content:\n{content}"
+            ),
+        })
+
+    if history:
+        for turn in history[-12:]:
+            role = turn.get("role")
+            content = str(turn.get("content", "")).strip()
+            if role in ("user", "assistant") and content:
+                messages.append({"role": role, "content": content[:2000]})
+
+    messages.append({"role": "user", "content": message})
+    return messages
+
+
+class ChatConfigurationError(Exception):
+    """Raised when the chatbot AI provider is not configured."""
+
+
+class ChatUpstreamError(Exception):
+    """Raised when the upstream Gemini API fails or times out."""
+
+    def __init__(self, message: str, status_code: int = 502):
+        super().__init__(message)
+        self.status_code = status_code
+
+
+CONVERSATION_STORE: dict[str, list[dict[str, str]]] = {}
+MAX_CONVERSATION_SESSIONS = 500
+MAX_SESSION_TURNS = 20
+
+
+def _get_session_history(conversation_id: str | None) -> list[dict[str, str]]:
+    if not conversation_id:
+        return []
+    return list(CONVERSATION_STORE.get(conversation_id, []))
+
+
+def _save_session_turn(conversation_id: str | None, user_msg: str, assistant_msg: str) -> None:
+    if not conversation_id:
+        return
+    if conversation_id not in CONVERSATION_STORE and len(CONVERSATION_STORE) >= MAX_CONVERSATION_SESSIONS:
+        oldest_key = next(iter(CONVERSATION_STORE))
+        CONVERSATION_STORE.pop(oldest_key, None)
+    turns = CONVERSATION_STORE.setdefault(conversation_id, [])
+    turns.append({"role": "user", "content": user_msg[:2000]})
+    turns.append({"role": "assistant", "content": assistant_msg[:4000]})
+    if len(turns) > MAX_SESSION_TURNS:
+        CONVERSATION_STORE[conversation_id] = turns[-MAX_SESSION_TURNS:]
+
+
+def _create_gemini_client():
+    """Instantiate an official Google Gen AI SDK client from environment variables."""
+    api_key = (os.getenv("GEMINI_API_KEY") or "").strip()
+    if not api_key:
+        raise ChatConfigurationError(
+            "Gemini API key is not configured. Please set GEMINI_API_KEY in your .env file."
+        )
+
+    try:
+        timeout_sec = float(os.getenv("AI_TIMEOUT_SECONDS", "30"))
+    except ValueError:
+        timeout_sec = 30.0
+
+    model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip() or "gemini-3.5-flash-lite"
+
+    from google import genai
+    from google.genai import types
+
+    timeout_ms = max(1000, int(timeout_sec * 1000))
+    client = genai.Client(
+        api_key=api_key,
+        http_options=types.HttpOptions(timeout=timeout_ms),
+    )
+    logger.info("Gemini client initialized (model=%s, timeout=%ss).", model, timeout_sec)
+    return client, model
+
+
+def _build_gemini_contents_and_config(
+    messages: list[dict[str, str]],
+    temperature: float = 0.4,
+    max_output_tokens: int = 1200,
+):
+    """Convert chat messages into Gemini Content objects and GenerateContentConfig."""
+    from google.genai import types
+
+    system_parts = [m["content"] for m in messages if m["role"] == "system" and m["content"].strip()]
+    system_instruction = "\n\n".join(system_parts) if system_parts else None
+
+    contents = []
+    for m in messages:
+        if m["role"] == "system":
+            continue
+        role = "model" if m["role"] == "assistant" else "user"
+        contents.append(
+            types.Content(
+                role=role,
+                parts=[types.Part.from_text(text=m["content"])],
+            )
+        )
+
+    config = types.GenerateContentConfig(
+        system_instruction=system_instruction,
+        temperature=temperature,
+        max_output_tokens=max_output_tokens,
+    )
+    return contents, config
+
+
+def _handle_gemini_exception(exc: Exception, context: str = "chat") -> ChatUpstreamError:
+    """Map Google Gen AI SDK exceptions to safe, informative ChatUpstreamError instances."""
+    from google.genai.errors import APIError
+
+    if isinstance(exc, APIError):
+        code = getattr(exc, "code", None) or 502
+        msg_lower = (getattr(exc, "message", None) or str(exc)).lower()
+        status_text = (getattr(exc, "status", None) or "").upper()
+
+        if code in (401, 403) or "api_key" in msg_lower or "api key" in msg_lower or status_text == "UNAUTHENTICATED":
+            logger.warning("Gemini %s authentication failed (%s).", context, code)
+            return ChatUpstreamError(
+                "Gemini API key is invalid or unauthorized. Please check GEMINI_API_KEY in .env.",
+                status_code=502,
+            )
+        if code == 404 or "not found" in msg_lower or status_text == "NOT_FOUND":
+            logger.warning("Gemini %s model not found (%s).", context, code)
+            return ChatUpstreamError(
+                "Configured Gemini model was not found or is unsupported. Check GEMINI_MODEL in .env.",
+                status_code=502,
+            )
+        if code == 400 or status_text == "INVALID_ARGUMENT":
+            logger.warning("Gemini %s bad request (400).", context)
+            return ChatUpstreamError(
+                "Gemini rejected the request (400). Check GEMINI_MODEL or message parameters.",
+                status_code=400,
+            )
+        if code == 429 or "quota" in msg_lower or "rate" in msg_lower or status_text == "RESOURCE_EXHAUSTED":
+            logger.warning("Gemini %s rate limit or quota error (429).", context)
+            return ChatUpstreamError(
+                "Gemini rate limit or quota exceeded (429). Please check your Gemini API quota or retry shortly.",
+                status_code=429,
+            )
+        if code == 504 or "timeout" in msg_lower or status_text == "DEADLINE_EXCEEDED":
+            logger.warning("Gemini %s request timed out (%s).", context, code)
+            return ChatUpstreamError(
+                "Gemini request timed out. Please try again.",
+                status_code=504,
+            )
+        logger.warning("Gemini %s API error (%s).", context, code)
+        return ChatUpstreamError(
+            f"Gemini returned an error (HTTP {code}). Please try again.",
+            status_code=502,
+        )
+
+    exc_name = type(exc).__name__.lower()
+    if isinstance(exc, TimeoutError) or "timeout" in exc_name:
+        logger.warning("Gemini %s timed out (%s).", context, type(exc).__name__)
+        return ChatUpstreamError("Gemini request timed out. Please try again.", status_code=504)
+
+    if isinstance(exc, OSError) or "connect" in exc_name or "network" in exc_name:
+        logger.warning("Gemini %s connection error (%s).", context, type(exc).__name__)
+        return ChatUpstreamError(
+            "Unable to connect to Gemini API (network/connection error). Ensure the server has internet access.",
+            status_code=502,
+        )
+
+    logger.warning("Gemini %s unexpected error: %s", context, type(exc).__name__)
+    return ChatUpstreamError(
+        "Unexpected error while communicating with Gemini. Please try again.",
+        status_code=502,
+    )
+
+
+def generate_chatbot_reply(
+    message: str,
+    history: list[dict[str, str]] | None = None,
+    language: str = "auto",
+    file_context: dict[str, Any] | None = None,
+    conversation_id: str | None = None,
+) -> dict[str, Any]:
+    """Generate a complete chatbot response using the official Google Gen AI SDK."""
+    client, model = _create_gemini_client()
+    effective_history = history if history else _get_session_history(conversation_id)
+    messages = build_chatbot_messages(
+        message,
+        history=effective_history,
+        language=language,
+        file_context=file_context,
+    )
+    contents, config = _build_gemini_contents_and_config(messages, temperature=0.4, max_output_tokens=1200)
+
+    try:
+        response = client.models.generate_content(
+            model=model,
+            contents=contents,
+            config=config,
+        )
+        reply = (getattr(response, "text", None) or "").strip()
+    except Exception as exc:
+        raise _handle_gemini_exception(exc, context="chat") from exc
+
+    if not reply:
+        raise ChatUpstreamError("Gemini returned an empty response. Please try again.", status_code=502)
+
+    _save_session_turn(conversation_id, message, reply)
+
+    return {
+        "response": reply,
+        "reply": reply,
+        "conversation_id": conversation_id,
+        "provider": "gemini",
+        "model": model,
+        "language": language,
+    }
+
+
+def stream_chatbot_reply(
+    message: str,
+    history: list[dict[str, str]] | None = None,
+    language: str = "auto",
+    file_context: dict[str, Any] | None = None,
+    conversation_id: str | None = None,
+):
+    """Yield text chunks from the official Google Gen AI SDK streaming API."""
+    client, model = _create_gemini_client()
+    effective_history = history if history else _get_session_history(conversation_id)
+    messages = build_chatbot_messages(
+        message,
+        history=effective_history,
+        language=language,
+        file_context=file_context,
+    )
+    contents, config = _build_gemini_contents_and_config(messages, temperature=0.4, max_output_tokens=1200)
+
+    full_parts: list[str] = []
+    try:
+        for chunk in client.models.generate_content_stream(
+            model=model,
+            contents=contents,
+            config=config,
+        ):
+            text = getattr(chunk, "text", None)
+            if text:
+                full_parts.append(text)
+                yield text
+        if not full_parts:
+            raise ChatUpstreamError("Gemini returned an empty response. Please try again.", status_code=502)
+    except ChatUpstreamError:
+        raise
+    except Exception as exc:
+        raise _handle_gemini_exception(exc, context="streaming") from exc
+
+    _save_session_turn(conversation_id, message, "".join(full_parts))
