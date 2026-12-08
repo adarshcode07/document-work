@@ -810,3 +810,15 @@ footer {
         scroll-behavior: auto !important;
     }
 }
+.module-link {
+    display: inline-block;
+    margin-top: 24px;
+    color: var(--forest);
+    font-size: 14px;
+    font-weight: bold;
+    transition: 0.3s;
+}
+
+.module-link:hover {
+    transform: translateX(5px);
+}

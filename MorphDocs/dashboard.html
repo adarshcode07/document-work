@@ -1,0 +1,1675 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>MorphDocs | Document Intelligence</title>
+
+    <style>
+
+        /* GLOBAL DESIGN SYSTEM */
+
+        :root {
+            --background: #f7f7f0;
+            --forest: #183d32;
+            --sage: #acbc99;
+            --light-sage: #e3ebdd;
+            --terracotta: #dca180;
+            --muted: #68756b;
+            --border: #d9dfd3;
+            --text: #26362c;
+            --white: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            background: var(--background);
+            font-family: Arial, sans-serif;
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer;
+        }
+
+        button:focus-visible,
+        a:focus-visible,
+        select:focus-visible {
+            outline: 3px solid #a35e42;
+            outline-offset: 3px;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+
+        /* NAVIGATION */
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            flex-wrap: wrap;
+            padding: 19px 4%;
+            border-bottom: 1px solid var(--border);
+            background: var(--background);
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-family: Georgia, serif;
+            font-size: 27px;
+            font-weight: bold;
+            color: var(--forest);
+        }
+
+        .logo-icon {
+            position: relative;
+            width: 39px;
+            height: 38px;
+        }
+
+        .logo-icon span {
+            position: absolute;
+            width: 23px;
+            height: 32px;
+            background: var(--sage);
+            border-radius: 80% 0 80% 0;
+        }
+
+        .logo-icon span:last-child {
+            left: 15px;
+            top: 6px;
+            background: var(--forest);
+        }
+
+        .top-actions {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            gap: 12px;
+        }
+
+        .secondary-btn {
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--forest);
+            border-radius: 9px;
+            padding: 10px 16px;
+            font-size: 13px;
+            transition: 0.3s;
+        }
+
+        .secondary-btn:hover {
+            background: var(--light-sage);
+        }
+
+        .primary-btn {
+            background: var(--forest);
+            color: white;
+            border: none;
+            padding: 11px 18px;
+            border-radius: 9px;
+            font-size: 13px;
+            font-weight: bold;
+        }
+
+
+        /* MAIN DASHBOARD */
+
+        .dashboard {
+            padding: 32px 4%;
+            max-width: 1700px;
+            margin: auto;
+        }
+
+        .eyebrow {
+            color: var(--muted);
+            font-weight: bold;
+            font-size: 10px;
+            letter-spacing: 2px;
+            margin-bottom: 10px;
+        }
+
+        .page-heading h1 {
+            color: var(--forest);
+            font-family: Georgia, serif;
+            font-size: clamp(32px, 4vw, 54px);
+            font-weight: normal;
+            letter-spacing: -1.5px;
+        }
+
+        .page-heading h1 span {
+            color: var(--terracotta);
+        }
+
+        .page-heading p {
+            color: var(--muted);
+            font-size: 14px;
+            margin-top: 8px;
+        }
+
+
+        /* DOCUMENT INFORMATION */
+
+        .document-header {
+            display: flex;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            background: white;
+            border: 1px solid var(--border);
+            padding: 17px 20px;
+            border-radius: 13px;
+            margin: 25px 0;
+        }
+
+        .pdf-icon {
+            display: grid;
+            place-items: center;
+            width: 48px;
+            height: 48px;
+            flex-shrink: 0;
+            color: #955a40;
+            background: #f3dfd2;
+            border-radius: 10px;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .document-info {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .document-info h3 {
+            font-size: 15px;
+        }
+
+        .document-info p {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .badge {
+            background: var(--light-sage);
+            color: var(--forest);
+            padding: 5px 12px;
+            font-size: 11px;
+            border-radius: 20px;
+        }
+
+
+        /* SPLIT SCREEN LAYOUT */
+
+        .analysis-grid {
+            display: grid;
+            grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+            gap: 20px;
+            align-items: start;
+        }
+
+        .panel {
+            min-width: 0;
+            background: white;
+            border: 1px solid var(--border);
+            border-radius: 17px;
+            padding: 20px;
+        }
+
+        .panel-heading {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            flex-wrap: wrap;
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        .panel-heading h2 {
+            font-family: Georgia, serif;
+            font-size: 24px;
+            color: var(--forest);
+        }
+
+
+        /* ORIGINAL DOCUMENT VIEWER */
+
+        .viewer {
+            background: #ecefe7;
+            border-radius: 12px;
+            padding: 15px;
+        }
+
+        #pdfViewer {
+            width: 100%;
+            height: 580px;
+            border: none;
+            border-radius: 8px;
+            background: white;
+        }
+
+        .paper {
+            background: #fffefa;
+            padding: 30px;
+            min-height: 340px;
+            border: 1px solid var(--border);
+            border-radius: 6px;
+            box-shadow: 0 5px 20px #183d3210;
+        }
+
+        .paper-label {
+            text-align: center;
+            font-size: 10px;
+            letter-spacing: 1px;
+            font-weight: bold;
+            padding-bottom: 15px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .paper h3 {
+            font-family: Georgia, serif;
+            color: var(--forest);
+            font-size: 22px;
+            margin: 25px 0 15px;
+        }
+
+        .highlighted-clause {
+            background: #fff0c7;
+            color: #50452b;
+            padding: 16px;
+            font-family: Georgia, serif;
+            font-size: 15px;
+            line-height: 1.9;
+            border-left: 3px solid #caad54;
+        }
+
+        .source-note {
+            font-size: 11px;
+            color: var(--muted);
+            margin-top: 20px;
+        }
+
+        .viewer-controls {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            gap: 18px;
+            padding-top: 15px;
+        }
+
+        .viewer-controls button {
+            border: 1px solid var(--border);
+            background: white;
+            padding: 7px 14px;
+            border-radius: 8px;
+            color: var(--forest);
+        }
+
+        .viewer-controls button:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+        }
+
+
+        /* ANALYSIS TABS */
+
+        .tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            padding: 5px;
+            background: #f1f3ed;
+            border-radius: 10px;
+            margin-bottom: 22px;
+        }
+
+        .tab {
+            flex: 1;
+            border: none;
+            background: transparent;
+            color: var(--muted);
+            padding: 10px 12px;
+            border-radius: 7px;
+            font-size: 13px;
+            white-space: nowrap;
+        }
+
+        .tab.active {
+            background: var(--forest);
+            color: white;
+        }
+
+
+        /* EMPTY ANALYSIS STATE */
+
+        .empty-state {
+            text-align: center;
+            background: #f5f7f1;
+            padding: 50px 20px;
+            border: 1px dashed var(--sage);
+            border-radius: 13px;
+        }
+
+        .empty-state h3 {
+            color: var(--forest);
+            font-family: Georgia, serif;
+            font-size: 25px;
+        }
+
+        .empty-state p {
+            font-size: 13px;
+            color: var(--muted);
+            margin: 15px 0;
+        }
+
+
+        /* SMART INSIGHT CARDS */
+
+        .insights-grid {
+            display: grid;
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+            gap: 13px;
+        }
+
+        .insight-card {
+            text-align: left;
+            padding: 16px;
+            border: 1px solid var(--border);
+            background: #fafbf7;
+            border-radius: 12px;
+            color: var(--forest);
+            transition: 0.3s;
+        }
+
+        .insight-card:hover {
+            background: var(--light-sage);
+            transform: translateY(-3px);
+            border-color: var(--sage);
+        }
+
+        .insight-top {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            font-size: 11px;
+            color: var(--muted);
+        }
+
+        .insight-icon {
+            display: grid;
+            place-items: center;
+            background: var(--light-sage);
+            width: 35px;
+            height: 35px;
+            border-radius: 8px;
+            font-size: 19px;
+            color: var(--forest);
+        }
+
+        .insight-card p {
+            font-size: 12px;
+            color: var(--muted);
+            margin-top: 12px;
+        }
+
+        .insight-card h3 {
+            font-family: Georgia, serif;
+            font-size: clamp(20px, 2.1vw, 30px);
+            margin-top: 5px;
+        }
+
+
+        /* SUMMARY */
+
+        .summary-card {
+            background: var(--light-sage);
+            border-radius: 12px;
+            padding: 19px;
+            margin-top: 18px;
+        }
+
+        .summary-card h3 {
+            color: var(--forest);
+            font-size: 15px;
+            margin-bottom: 10px;
+        }
+
+        .summary-card p {
+            font-size: 13px;
+            color: var(--forest);
+            line-height: 1.8;
+        }
+
+
+        /* IMPORTANT CONDITIONS */
+
+        .alert-section {
+            margin-top: 25px;
+        }
+
+        .alert-section h3 {
+            font-family: Georgia, serif;
+            color: var(--forest);
+            font-size: 22px;
+            margin-bottom: 13px;
+        }
+
+        .alert-card {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 12px;
+            width: 100%;
+            text-align: left;
+            background: #fcf0e5;
+            border: 1px solid #e9cdbb;
+            border-radius: 10px;
+            padding: 15px;
+            margin-bottom: 10px;
+            color: #805039;
+        }
+
+        .alert-card:hover {
+            background: #f7e3d5;
+        }
+
+        .alert-card p {
+            font-size: 11px;
+            margin-top: 5px;
+        }
+
+        .alert-card strong {
+            font-size: 14px;
+        }
+
+
+        /* CLAUSES */
+
+        .clause {
+            padding: 17px;
+            margin-bottom: 12px;
+            border: 1px solid var(--border);
+            border-radius: 11px;
+        }
+
+        .clause h3 {
+            color: var(--forest);
+            font-size: 15px;
+        }
+
+        .clause p {
+            color: var(--muted);
+            font-size: 13px;
+            margin: 8px 0;
+        }
+
+        .source-btn {
+            background: var(--light-sage);
+            color: var(--forest);
+            border: none;
+            border-radius: 15px;
+            font-size: 11px;
+            padding: 5px 12px;
+            margin-top: 5px;
+        }
+
+
+        /* TIMELINE */
+
+        .timeline {
+            border-left: 2px solid var(--sage);
+            padding-left: 25px;
+            margin: 20px 12px;
+        }
+
+        .timeline-item {
+            position: relative;
+            padding-bottom: 28px;
+        }
+
+        .timeline-item::before {
+            content: "";
+            position: absolute;
+            left: -32px;
+            top: 6px;
+            width: 12px;
+            height: 12px;
+            background: var(--forest);
+            border-radius: 50%;
+            border: 2px solid white;
+        }
+
+        .timeline-item h3 {
+            font-size: 16px;
+            color: var(--forest);
+        }
+
+        .timeline-item p {
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+
+        /* ASK AI SECTION */
+
+        .ask-heading {
+            color: var(--forest);
+            font-family: Georgia, serif;
+            font-size: 25px;
+        }
+
+        .ask-description {
+            font-size: 12px;
+            color: var(--muted);
+            margin: 10px 0 18px;
+        }
+
+        #questionSelect {
+            width: 100%;
+            padding: 13px;
+            background: white;
+            border: 1px solid var(--border);
+            color: var(--text);
+            border-radius: 9px;
+            font-size: 13px;
+        }
+
+        #askBtn {
+            margin-top: 12px;
+            width: 100%;
+        }
+
+        .answer-box {
+            background: var(--light-sage);
+            border-radius: 12px;
+            padding: 18px;
+            margin-top: 20px;
+        }
+
+        .answer-box h4 {
+            color: var(--forest);
+            margin-bottom: 10px;
+        }
+
+        .answer-box p {
+            font-size: 13px;
+            line-height: 1.8;
+        }
+
+        .disclaimer {
+            font-size: 11px;
+            color: var(--muted);
+            text-align: center;
+            margin: 25px 0 0;
+        }
+
+
+        /* RESPONSIVE DESIGN */
+
+        @media (max-width: 1000px) {
+            .analysis-grid {
+                grid-template-columns: 1fr;
+            }
+
+            #pdfViewer {
+                height: 460px;
+            }
+        }
+
+        @media (max-width: 600px) {
+            .dashboard {
+                padding: 20px 4%;
+            }
+
+            .topbar {
+                padding: 15px 4%;
+            }
+
+            .panel {
+                padding: 14px;
+            }
+
+            .paper {
+                padding: 20px;
+            }
+
+            .insight-card {
+                padding: 12px;
+            }
+
+            .tab {
+                padding: 9px;
+                font-size: 12px;
+            }
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+            *,
+            *::before,
+            *::after {
+                transition: none !important;
+                animation: none !important;
+            }
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <!-- TOP NAVIGATION -->
+
+    <header class="topbar">
+
+        <div class="logo">
+            <div class="logo-icon">
+                <span></span>
+                <span></span>
+            </div>
+            Morph AI
+        </div>
+
+        <div class="top-actions">
+
+            <button class="secondary-btn" id="backBtn">
+                ← New document
+            </button>
+
+            <button class="primary-btn" id="demoBtn">
+                Try sample analysis
+            </button>
+
+        </div>
+
+    </header>
+
+
+    <main class="dashboard">
+
+        <section class="page-heading">
+
+            <div class="eyebrow">
+                WORKSPACE / MORPHDOCS / ANALYSIS
+            </div>
+
+            <h1>Clarity in every clause<span>.</span></h1>
+
+            <p>
+                Understand important information without
+                reading every complicated detail.
+            </p>
+
+        </section>
+
+
+        <!-- DOCUMENT INFORMATION -->
+
+        <section class="document-header">
+
+            <div class="pdf-icon">PDF</div>
+
+            <div class="document-info">
+                <h3 id="documentName">No document selected</h3>
+                <p id="documentMeta">Document analysis workspace</p>
+            </div>
+
+            <span class="badge" id="analysisStatus">
+                Awaiting document
+            </span>
+
+        </section>
+
+
+        <div class="analysis-grid">
+
+            <!-- ORIGINAL DOCUMENT -->
+
+            <section class="panel">
+
+                <div class="panel-heading">
+
+                    <h2>Original document</h2>
+
+                    <span class="badge" id="pageBadge">
+                        PDF Viewer
+                    </span>
+
+                </div>
+
+                <div id="realViewer" class="viewer" hidden>
+
+                    <iframe id="pdfViewer"
+                            title="Original uploaded PDF">
+                    </iframe>
+
+                </div>
+
+                <div id="emptyViewer" class="empty-state">
+
+                    <h3>No document selected</h3>
+                    <p>Upload a PDF or try the sample analysis.</p>
+
+                </div>
+
+
+                <!-- SAMPLE SOURCE VIEWER -->
+
+                <div id="sampleViewer" class="viewer" hidden>
+
+                    <div class="paper">
+
+                        <p class="paper-label">
+                            SAMPLE RENTAL AGREEMENT
+                        </p>
+
+                        <h3 id="sourceTitle"></h3>
+
+                        <p class="highlighted-clause"
+                           id="sourceText"></p>
+
+                        <p class="source-note" id="sourceNote"></p>
+
+                    </div>
+
+                    <div class="viewer-controls">
+
+                        <button id="previousPage"
+                                aria-label="Previous sample excerpt">
+                            ←
+                        </button>
+
+                        <span id="pageNumber"></span>
+
+                        <button id="nextPage"
+                                aria-label="Next sample excerpt">
+                            →
+                        </button>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+
+            <!-- ANALYSIS PANEL -->
+
+            <section class="panel">
+
+                <div class="panel-heading">
+
+                    <h2>✦ Document insights</h2>
+
+                    <span class="badge" id="engineBadge">
+                        Backend pending
+                    </span>
+
+                </div>
+
+                <div id="analysisEmpty" class="empty-state">
+
+                    <h3>Ready for intelligence.</h3>
+
+                    <p>
+                        The PDF viewer is ready. We will connect
+                        the extraction and AI engines next.
+                    </p>
+
+                </div>
+
+
+                <!-- DEMONSTRATION ANALYSIS -->
+
+                <div id="sampleAnalysis" hidden>
+
+                    <div class="tabs">
+
+                        <button class="tab active"
+                                data-tab="overview">
+                            Overview
+                        </button>
+
+                        <button class="tab"
+                                data-tab="clauses">
+                            Clauses
+                        </button>
+
+                        <button class="tab"
+                                data-tab="timeline">
+                            Timeline
+                        </button>
+
+                        <button class="tab"
+                                data-tab="ask">
+                            Ask AI
+                        </button>
+
+                    </div>
+
+
+                    <!-- OVERVIEW TAB -->
+
+                    <div class="tab-content" id="overview">
+
+                        <div class="insights-grid">
+
+                            <button class="insight-card" data-page="2">
+
+                                <div class="insight-top">
+                                    <span class="insight-icon">₹</span>
+                                    <span>Page 2 ↗</span>
+                                </div>
+
+                                <p>Monthly rent</p>
+                                <h3>₹15,000</h3>
+
+                            </button>
+
+                            <button class="insight-card" data-page="3">
+
+                                <div class="insight-top">
+                                    <span class="insight-icon">◇</span>
+                                    <span>Page 3 ↗</span>
+                                </div>
+
+                                <p>Security deposit</p>
+                                <h3>₹50,000</h3>
+
+                            </button>
+
+                            <button class="insight-card" data-page="4">
+
+                                <div class="insight-top">
+                                    <span class="insight-icon">◷</span>
+                                    <span>Page 4 ↗</span>
+                                </div>
+
+                                <p>Notice period</p>
+                                <h3>60 days</h3>
+
+                            </button>
+
+                            <button class="insight-card" data-page="2">
+
+                                <div class="insight-top">
+                                    <span class="insight-icon">▦</span>
+                                    <span>Page 2 ↗</span>
+                                </div>
+
+                                <p>Duration</p>
+                                <h3>11 months</h3>
+
+                            </button>
+
+                        </div>
+
+
+                        <div class="summary-card">
+
+                            <h3>✦ Simplified summary</h3>
+
+                            <p>
+                                The rental agreement lasts 11 months.
+                                The tenant pays ₹15,000 rent and
+                                ₹1,200 maintenance each month,
+                                excluding utilities. A refundable
+                                security deposit and notice
+                                conditions apply.
+                            </p>
+
+                        </div>
+
+
+                        <div class="alert-section">
+
+                            <h3>Conditions requiring attention</h3>
+
+                            <button class="alert-card" data-page="4">
+
+                                <div>
+                                    <strong>⚠ Early departure fee</strong>
+                                    <p>Leaving before four months, unless waived</p>
+                                </div>
+
+                                <strong>₹15,000</strong>
+
+                            </button>
+
+                            <button class="alert-card" data-page="5">
+
+                                <div>
+                                    <strong>Additional maintenance</strong>
+                                    <p>Recurring monthly payment</p>
+                                </div>
+
+                                <strong>₹1,200</strong>
+
+                            </button>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- CLAUSES TAB -->
+
+                    <div class="tab-content" id="clauses" hidden>
+
+                        <div class="clause">
+                            <h3>Notice requirement</h3>
+                            <p>Give at least 60 days of written notice before early termination.</p>
+                            <button class="source-btn" data-page="4">Page 4 ↗</button>
+                        </div>
+
+                        <div class="clause">
+                            <h3>Security deposit refund</h3>
+                            <p>The balance is returned within 30 days of handover and key return, subject to deductions.</p>
+                            <button class="source-btn" data-page="3">Page 3 ↗</button>
+                        </div>
+
+                        <div class="clause">
+                            <h3>Minimum occupation period</h3>
+                            <p>Four months. Early departure attracts a ₹15,000 charge unless waived in writing.</p>
+                            <button class="source-btn" data-page="4">Page 4 ↗</button>
+                        </div>
+
+                        <div class="clause">
+                            <h3>Monthly maintenance</h3>
+                            <p>An additional ₹1,200 is payable every month.</p>
+                            <button class="source-btn" data-page="5">Page 5 ↗</button>
+                        </div>
+
+                    </div>
+
+
+                    <!-- TIMELINE TAB -->
+
+                    <div class="tab-content" id="timeline" hidden>
+
+                        <h2 class="ask-heading">Important dates</h2>
+
+                        <div class="timeline">
+
+                            <div class="timeline-item">
+                                <h3>1 January 2027</h3>
+                                <p>Agreement begins</p>
+                            </div>
+
+                            <div class="timeline-item">
+                                <h3>5th of every month</h3>
+                                <p>Rent payment deadline</p>
+                            </div>
+
+                            <div class="timeline-item">
+                                <h3>10th of every month</h3>
+                                <p>Maintenance payment deadline</p>
+                            </div>
+
+                            <div class="timeline-item">
+                                <h3>30 November 2027</h3>
+                                <p>Agreement expires</p>
+                            </div>
+
+                        </div>
+
+                    </div>
+
+
+                    <!-- ASK AI TAB -->
+
+                    <div class="tab-content" id="ask" hidden>
+
+                        <h2 class="ask-heading">Ask Morph AI</h2>
+
+                        <p class="ask-description">
+                            Choose a sample question. Live AI
+                            responses will be connected later.
+                        </p>
+
+                        <select id="questionSelect"
+                                aria-label="Choose sample question">
+
+                            <option value="deposit">
+                                When will I get my deposit back?
+                            </option>
+
+                            <option value="leave">
+                                What if I leave after three months?
+                            </option>
+
+                            <option value="expenses">
+                                What are my monthly expenses?
+                            </option>
+
+                        </select>
+
+                        <button class="primary-btn" id="askBtn">
+                            ✦ Get answer
+                        </button>
+
+                        <div class="answer-box" id="answerBox" hidden>
+
+                            <h4>Sample answer</h4>
+
+                            <p id="answerText"></p>
+
+                            <button class="source-btn" id="answerSource">
+                                View source ↗
+                            </button>
+
+                        </div>
+
+                    </div>
+
+                </div>
+
+            </section>
+
+        </div>
+
+        <p class="disclaimer">
+            MorphDocs is a document understanding prototype.
+            Sample analysis uses predefined demonstration data
+            and does not constitute professional legal advice.
+        </p>
+
+    </main>
+
+
+    <!-- JAVASCRIPT -->
+
+    <script>
+
+        const get = id => document.getElementById(id);
+
+        let uploadedFile = null;
+        let pdfURL = null;
+        let sampleMode = false;
+        let currentPage = 2;
+
+
+        // SAMPLE DOCUMENT DATA
+
+        const sourcePages = {
+            2: {
+                title: "Term of occupancy and rent",
+                text: "The monthly base rent payable by the Resident is INR 15,000. The agreed term is 11 months, beginning on 1 January 2027 and ending on 30 November 2027."
+            },
+
+            3: {
+                title: "Security deposit",
+                text: "The Resident shall provide a refundable security deposit of INR 50,000. The remaining deposit is to be returned within 30 calendar days following vacant possession and return of all keys."
+            },
+
+            4: {
+                title: "Termination and notice",
+                text: "At least 60 calendar days' written notice is required for early termination. Voluntary departure before completing four months attracts an INR 15,000 charge unless waived in writing."
+            },
+
+            5: {
+                title: "Maintenance contributions",
+                text: "In addition to the base rent, the Resident shall contribute INR 1,200 per month toward common-area maintenance."
+            }
+        };
+
+
+        // TAB NAVIGATION
+
+        const tabs = document.querySelectorAll(".tab");
+
+        tabs.forEach(tab => {
+
+            tab.addEventListener("click", () => {
+
+                tabs.forEach(item =>
+                    item.classList.remove("active")
+                );
+
+                document.querySelectorAll(".tab-content")
+                    .forEach(content => content.hidden = true);
+
+                tab.classList.add("active");
+
+                get(tab.dataset.tab).hidden = false;
+
+            });
+
+        });
+
+
+        // SOURCE PAGE NAVIGATION
+
+        function showPage(page) {
+
+            if (!sourcePages[page]) return;
+
+            currentPage = page;
+
+            get("sourceTitle").textContent =
+                sourcePages[page].title;
+
+            get("sourceText").textContent =
+                sourcePages[page].text;
+
+            get("pageBadge").textContent =
+                "Page " + page;
+
+            get("pageNumber").textContent =
+                "Excerpt " + (page - 1) + " of 4";
+
+            get("sourceNote").textContent =
+                "Illustrative excerpt from sample page " + page;
+
+            get("previousPage").disabled = page === 2;
+            get("nextPage").disabled = page === 5;
+
+        }
+
+
+        document.querySelectorAll("[data-page]")
+            .forEach(button => {
+
+                button.addEventListener("click", () => {
+
+                    showPage(Number(button.dataset.page));
+
+                });
+
+            });
+
+
+        get("previousPage").addEventListener("click", () => {
+
+            showPage(currentPage - 1);
+
+        });
+
+
+        get("nextPage").addEventListener("click", () => {
+
+            showPage(currentPage + 1);
+
+        });
+
+
+        // SHOW THE SELECTED REAL PDF
+
+        function showUploadedDocument() {
+
+            sampleMode = false;
+
+            get("sampleAnalysis").hidden = true;
+            get("sampleViewer").hidden = true;
+            get("analysisEmpty").hidden = false;
+
+            get("demoBtn").textContent = "Try sample analysis";
+            get("engineBadge").textContent = "Backend pending";
+            get("pageBadge").textContent = "PDF Viewer";
+
+            if (!uploadedFile) {
+
+                get("emptyViewer").hidden = false;
+                get("realViewer").hidden = true;
+
+                get("documentName").textContent =
+                    "No document selected";
+
+                get("documentMeta").textContent =
+                    "Document analysis workspace";
+
+                get("analysisStatus").textContent =
+                    "Awaiting document";
+
+                return;
+
+            }
+
+            if (pdfURL) URL.revokeObjectURL(pdfURL);
+
+            pdfURL = URL.createObjectURL(uploadedFile);
+
+            get("pdfViewer").src = pdfURL;
+
+            get("documentName").textContent = uploadedFile.name;
+
+            get("documentMeta").textContent =
+                (uploadedFile.size / 1024).toFixed(2) + " KB";
+
+            get("analysisStatus").textContent =
+                "Awaiting analysis";
+
+            get("emptyViewer").hidden = true;
+            get("realViewer").hidden = false;
+
+analyzeRealDocument();
+
+        }
+
+
+        // DISPLAY SAMPLE ANALYSIS
+
+        function showSample() {
+
+            sampleMode = true;
+requestNumber++;
+
+get("analysisEmpty").style.display = "";
+            get("documentName").textContent =
+                "Sample Rental Agreement.pdf";
+
+            get("documentMeta").textContent =
+                "10 pages · Fictional sample document";
+
+            get("analysisStatus").textContent =
+                "Demo mode";
+
+            get("engineBadge").textContent =
+                "Sample data";
+
+            get("demoBtn").textContent =
+                "Exit sample analysis";
+
+            get("realViewer").hidden = true;
+            get("emptyViewer").hidden = true;
+            get("analysisEmpty").hidden = true;
+
+            get("sampleViewer").hidden = false;
+            get("sampleAnalysis").hidden = false;
+
+            showPage(2);
+
+        }
+
+
+        get("demoBtn").addEventListener("click", () => {
+
+            if (sampleMode) {
+
+                showUploadedDocument();
+
+            } else {
+
+                showSample();
+
+            }
+
+        });
+
+
+        // SAMPLE QUESTION ANSWERING
+
+        const answers = {
+
+            deposit: {
+                text: "The remaining deposit is due within 30 days after handover and return of all keys, subject to documented deductions.",
+                page: 3
+            },
+
+            leave: {
+                text: "Leaving before completing four months attracts a ₹15,000 charge, unless both parties agree to a written waiver.",
+                page: 4
+            },
+
+            expenses: {
+                text: "Monthly rent is ₹15,000 and maintenance is ₹1,200. The combined fixed monthly expenses are ₹16,200, excluding utilities.",
+                page: 5
+            }
+
+        };
+
+
+        get("askBtn").addEventListener("click", () => {
+
+            const answer = answers[get("questionSelect").value];
+
+            get("answerText").textContent = answer.text;
+
+            get("answerBox").hidden = false;
+
+            get("answerSource").onclick = () => {
+
+                showPage(answer.page);
+
+            };
+
+        });
+
+
+        // RECEIVE THE PDF FROM THE UPLOAD PAGE
+
+        window.addEventListener("message", event => {
+
+            if (event.origin !== window.location.origin) return;
+
+            if (event.source !== window.parent) return;
+
+            if (event.data?.type === "MORPH_DOCUMENT" &&
+                event.data.file instanceof File) {
+
+                uploadedFile = event.data.file;
+
+                showUploadedDocument();
+
+            }
+
+        });
+
+
+        // BACK TO UPLOAD PAGE
+
+        get("backBtn").addEventListener("click", () => {
+
+            if (window.parent !== window) {
+
+                window.parent.postMessage(
+                    { type: "MORPH_BACK" },
+                    window.location.origin
+                );
+
+            } else {
+
+                window.location.href = "./index.html";
+
+            }
+
+        });
+
+
+        // RELEASE PDF PREVIEW MEMORY
+
+        window.addEventListener("pagehide", () => {
+
+            if (pdfURL) URL.revokeObjectURL(pdfURL);
+
+        });
+// ====================================
+// CONNECT MORPHDOCS TO PYTHON BACKEND
+// ====================================
+
+let requestNumber = 0;
+
+async function analyzeRealDocument() {
+
+    if (!uploadedFile) return;
+
+    const request = ++requestNumber;
+
+    const resultBox = get("analysisEmpty");
+
+    resultBox.hidden = false;
+
+    resultBox.textContent = "Analyzing your document...";
+
+    get("analysisStatus").textContent = "Analyzing...";
+
+    get("engineBadge").textContent = "Local processing";
+
+    const formData = new FormData();
+
+    formData.append("file", uploadedFile);
+
+    try {
+
+        const response = await fetch("/api/analyze", {
+            method: "POST",
+            body: formData
+        });
+
+        const data = await response.json();
+
+        if (!response.ok) {
+            throw new Error(data.detail || "Analysis failed");
+        }
+
+        if (request !== requestNumber || sampleMode) return;
+
+        displayDocumentResults(data);
+
+    } catch (error) {
+
+        if (request !== requestNumber || sampleMode) return;
+
+        resultBox.textContent = error.message;
+
+        get("analysisStatus").textContent = "Analysis failed";
+
+        get("engineBadge").textContent = "Error";
+
+        console.error(error);
+
+    }
+
+}
+
+
+// ====================================
+// DISPLAY DOCUMENT RESULTS
+// ====================================
+
+function displayDocumentResults(data) {
+
+    get("analysisStatus").textContent = "Analysis complete";
+
+    get("engineBadge").textContent = "Text extraction";
+
+    get("documentMeta").textContent =
+        data.page_count + " pages";
+
+    const resultBox = get("analysisEmpty");
+
+    resultBox.replaceChildren();
+
+    resultBox.style.textAlign = "left";
+
+    resultBox.style.display = "block";
+
+    const title = document.createElement("h2");
+
+    title.textContent = "Document overview";
+
+    resultBox.appendChild(title);
+
+
+    const overview = document.createElement("p");
+
+    overview.textContent =
+        `${data.page_count} pages processed. ` +
+        `${data.insights.length} supported details identified.`;
+
+    resultBox.appendChild(overview);
+
+
+    const grid = document.createElement("div");
+
+    grid.style.display = "grid";
+
+    grid.style.gridTemplateColumns =
+        "repeat(auto-fit, minmax(150px, 1fr))";
+
+    grid.style.gap = "15px";
+
+    grid.style.marginTop = "20px";
+
+
+    data.insights.forEach(insight => {
+
+        const card = document.createElement("button");
+
+        card.type = "button";
+
+        card.style.background = "#ffffff";
+
+        card.style.border = "1px solid #dce4d8";
+
+        card.style.padding = "20px";
+
+        card.style.borderRadius = "14px";
+
+        card.style.cursor = "pointer";
+
+        card.style.textAlign = "left";
+
+
+        const label = document.createElement("p");
+
+        label.textContent = insight.label;
+
+
+        const value = document.createElement("h2");
+
+        value.textContent = insight.value;
+
+        value.style.color = "#204b37";
+
+
+        const source = document.createElement("small");
+
+        source.textContent = "View source · Page " + insight.page;
+
+
+        card.append(label, value, source);
+
+        card.addEventListener("click", () => {
+
+            showExtractedPage(data, insight.page);
+
+        });
+
+        grid.appendChild(card);
+
+    });
+
+    resultBox.appendChild(grid);
+
+
+    if (data.insights.length === 0) {
+
+        const note = document.createElement("p");
+
+        note.textContent =
+            "No matching key details found. Extracted text is available below.";
+
+        resultBox.appendChild(note);
+
+    }
+
+
+    // Page selector
+
+    const select = document.createElement("select");
+
+    select.style.padding = "10px";
+
+    select.style.marginTop = "20px";
+
+    select.id = "extractedPageSelect";
+
+    select.setAttribute("aria-label", "Select document page");
+
+
+    data.pages.forEach(page => {
+
+        const option = document.createElement("option");
+
+        option.value = page.page;
+
+        option.textContent = "Page " + page.page;
+
+        select.appendChild(option);
+
+    });
+
+    resultBox.appendChild(select);
+
+
+    // Original extracted text
+
+    const textBox = document.createElement("pre");
+
+    textBox.id = "extractedText";
+
+    textBox.style.whiteSpace = "pre-wrap";
+
+    textBox.style.overflowWrap = "anywhere";
+
+    textBox.style.fontFamily = "inherit";
+
+    textBox.style.lineHeight = "1.8";
+
+    textBox.style.background = "#ffffff";
+
+    textBox.style.padding = "20px";
+
+    textBox.style.borderRadius = "12px";
+
+    textBox.style.maxHeight = "350px";
+
+    textBox.style.overflowY = "auto";
+
+    resultBox.appendChild(textBox);
+
+
+    select.addEventListener("change", () => {
+
+        showExtractedPage(data, Number(select.value));
+
+    });
+
+    showExtractedPage(data, 1);
+
+}
+
+
+// ====================================
+// SHOW ORIGINAL SOURCE PAGE
+// ====================================
+
+function showExtractedPage(data, pageNumber) {
+
+    const page = data.pages.find(
+        item => item.page === pageNumber
+    );
+
+    if (!page) return;
+
+    get("extractedPageSelect").value = pageNumber;
+
+    get("extractedText").textContent =
+        page.text || "No extractable text found. OCR may be required.";
+
+    get("pageBadge").textContent = "Page " + pageNumber;
+
+    if (pdfURL) {
+
+        get("pdfViewer").src =
+            pdfURL + "#page=" + pageNumber;
+
+    }
+
+}
+    </script>
+
+</body>
+</html>

@@ -1,0 +1,1353 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>MorphDocs | Morph AI</title>
+
+    <style>
+
+        /* GLOBAL DESIGN SYSTEM */
+
+        :root {
+            --background: #f7f7f0;
+            --forest: #183d32;
+            --sage: #acbc99;
+            --light-sage: #e3ebdd;
+            --terracotta: #dca180;
+            --text: #26362c;
+            --muted: #68756b;
+            --border: #d9dfd3;
+            --white: #ffffff;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        html {
+            scroll-behavior: smooth;
+        }
+
+        body {
+            font-family: Arial, sans-serif;
+            background: var(--background);
+            color: var(--text);
+            line-height: 1.6;
+        }
+
+        a {
+            text-decoration: none;
+            color: inherit;
+        }
+
+        button {
+            font: inherit;
+            cursor: pointer;
+        }
+
+        [hidden] {
+            display: none !important;
+        }
+
+        button:focus-visible,
+        a:focus-visible {
+            outline: 3px solid #a35e42;
+            outline-offset: 4px;
+        }
+
+
+        /* WORKSPACE */
+
+        .workspace {
+            display: grid;
+            grid-template-columns: 240px minmax(0, 1fr);
+            min-height: 100vh;
+        }
+
+
+        /* SIDEBAR */
+
+        .sidebar {
+            position: sticky;
+            top: 0;
+            height: 100vh;
+            padding: 30px 20px;
+            background: #eff1e9;
+            border-right: 1px solid var(--border);
+            display: flex;
+            flex-direction: column;
+        }
+
+        .logo {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+            font-family: Georgia, serif;
+            font-size: 28px;
+            font-weight: bold;
+            color: var(--forest);
+            margin-bottom: 50px;
+        }
+
+        .logo-icon {
+            position: relative;
+            width: 40px;
+            height: 42px;
+            flex-shrink: 0;
+        }
+
+        .logo-icon span {
+            position: absolute;
+            width: 23px;
+            height: 34px;
+            background: var(--sage);
+            border-radius: 80% 0 80% 0;
+            transform: rotate(12deg);
+        }
+
+        .logo-icon span:last-child {
+            left: 15px;
+            top: 6px;
+            background: var(--forest);
+        }
+
+        .sidebar-label {
+            color: var(--muted);
+            font-size: 10px;
+            font-weight: bold;
+            letter-spacing: 2px;
+            margin: 0 0 15px 10px;
+        }
+
+        .navigation {
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .navigation a {
+            display: flex;
+            align-items: center;
+            gap: 13px;
+            padding: 13px 15px;
+            border-radius: 10px;
+            color: var(--muted);
+            font-size: 14px;
+            transition: 0.3s;
+        }
+
+        .navigation a span {
+            font-size: 21px;
+        }
+
+        .navigation a:hover {
+            background: var(--light-sage);
+        }
+
+        .navigation a.active {
+            background: #d7e1cd;
+            color: var(--forest);
+            font-weight: bold;
+        }
+
+        .sidebar-bottom {
+            margin-top: auto;
+            padding-top: 20px;
+            border-top: 1px solid var(--border);
+            color: var(--forest);
+            font-size: 13px;
+        }
+
+        .sidebar-bottom small {
+            color: var(--muted);
+        }
+
+
+        /* MAIN CONTENT */
+
+        .main-content {
+            min-width: 0;
+            padding: 0 35px 40px;
+        }
+
+        .topbar {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 15px;
+            padding: 24px 0;
+            border-bottom: 1px solid var(--border);
+            font-size: 13px;
+            color: var(--muted);
+        }
+
+        .topbar a {
+            font-weight: bold;
+            color: var(--forest);
+        }
+
+        .topbar a:hover {
+            text-decoration: underline;
+        }
+
+        .page-heading {
+            padding: 35px 0;
+            animation: appear 0.7s ease;
+        }
+
+        .eyebrow {
+            font-size: 10px;
+            font-weight: bold;
+            color: var(--muted);
+            letter-spacing: 2px;
+            margin-bottom: 12px;
+        }
+
+        .page-heading h1 {
+            font-family: Georgia, serif;
+            font-size: clamp(32px, 4vw, 56px);
+            font-weight: normal;
+            letter-spacing: -1.5px;
+            line-height: 1.2;
+            color: var(--forest);
+        }
+
+        .page-heading h1 span {
+            color: var(--terracotta);
+        }
+
+        .description {
+            color: var(--muted);
+            margin-top: 14px;
+        }
+
+
+        /* CONTENT GRID */
+
+        .content-grid {
+            display: grid;
+            grid-template-columns: 1.6fr 1fr;
+            gap: 22px;
+            align-items: start;
+        }
+
+        .upload-panel,
+        .features-panel,
+        .preview-panel,
+        .workflow {
+            background: var(--white);
+            border: 1px solid var(--border);
+            border-radius: 18px;
+            padding: 25px;
+        }
+
+        .panel-heading {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            margin-bottom: 20px;
+        }
+
+        h2 {
+            font-family: Georgia, serif;
+            font-size: 25px;
+            font-weight: normal;
+            color: var(--forest);
+        }
+
+        .badge {
+            background: var(--light-sage);
+            color: var(--forest);
+            padding: 5px 12px;
+            border-radius: 20px;
+            font-size: 11px;
+        }
+
+
+        /* DRAG AND DROP AREA */
+
+        .drop-zone {
+            padding: 35px 18px;
+            text-align: center;
+            background: #fafbf7;
+            border: 2px dashed var(--sage);
+            border-radius: 15px;
+            transition: 0.3s;
+        }
+
+        .drop-zone.drag-over {
+            background: var(--light-sage);
+            border-color: var(--forest);
+        }
+
+        .drop-zone h3 {
+            font-family: Georgia, serif;
+            font-size: 23px;
+            font-weight: normal;
+            color: var(--forest);
+        }
+
+        .drop-zone p {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 8px;
+        }
+
+        .primary-btn {
+            background: var(--forest);
+            color: white;
+            border: none;
+            border-radius: 9px;
+            padding: 12px 27px;
+            margin-top: 20px;
+            font-size: 14px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .primary-btn:hover {
+            background: #2d5749;
+            transform: translateY(-3px);
+        }
+
+
+        /* ANIMATED DOCUMENT ILLUSTRATION */
+
+        .document-art {
+            width: 145px;
+            height: 155px;
+            position: relative;
+            margin: 0 auto 20px;
+            animation: floating 4s ease-in-out infinite;
+        }
+
+        .paper {
+            position: absolute;
+            width: 95px;
+            height: 120px;
+            border-radius: 10px;
+        }
+
+        .back-paper {
+            top: 7px;
+            left: 13px;
+            background: var(--sage);
+            transform: rotate(-14deg);
+        }
+
+        .middle-paper {
+            top: 15px;
+            left: 27px;
+            background: #e0e2d8;
+            transform: rotate(-5deg);
+        }
+
+        .front-paper {
+            top: 25px;
+            left: 42px;
+            padding: 25px 15px;
+            background: #fffdf4;
+            transform: rotate(7deg);
+            box-shadow: 0 8px 20px rgba(24, 61, 50, 0.15);
+        }
+
+        .front-paper::before {
+            content: "";
+            position: absolute;
+            top: 0;
+            right: 0;
+            width: 25px;
+            height: 25px;
+            background: var(--terracotta);
+            clip-path: polygon(0 0, 100% 100%, 0 100%);
+        }
+
+        .front-paper span {
+            display: block;
+            height: 4px;
+            background: var(--sage);
+            border-radius: 5px;
+            margin-bottom: 10px;
+        }
+
+        .front-paper span:first-child {
+            width: 70%;
+        }
+
+        .front-paper span:last-child {
+            width: 60%;
+        }
+
+
+        /* SELECTED DOCUMENT */
+
+        .selected-file {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            background: #f5f6f0;
+            border: 1px solid var(--border);
+            border-radius: 12px;
+            padding: 15px;
+            margin-top: 18px;
+        }
+
+        .pdf-icon {
+            display: grid;
+            place-items: center;
+            width: 42px;
+            height: 48px;
+            flex-shrink: 0;
+            border-radius: 8px;
+            background: #f0d9c9;
+            color: #955a40;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .file-details {
+            flex: 1;
+            min-width: 0;
+            overflow-wrap: anywhere;
+        }
+
+        .file-details strong {
+            font-size: 14px;
+        }
+
+        .file-details p {
+            color: var(--muted);
+            font-size: 12px;
+        }
+
+        .remove-btn {
+            background: transparent;
+            border: none;
+            color: var(--muted);
+            font-size: 26px;
+            padding: 5px 10px;
+        }
+
+        .remove-btn:hover {
+            color: #a33829;
+        }
+
+        .message {
+            color: var(--forest);
+            font-size: 13px;
+            margin-top: 12px;
+        }
+
+        .message.error {
+            color: #ab382c;
+        }
+
+
+        /* ANALYZE BUTTON */
+
+        .analyze-btn {
+            width: 100%;
+            padding: 15px;
+            margin-top: 15px;
+            border: none;
+            border-radius: 10px;
+            background: var(--forest);
+            color: white;
+            font-size: 15px;
+            font-weight: bold;
+            transition: 0.3s;
+        }
+
+        .analyze-btn:hover:not(:disabled) {
+            background: #2d5749;
+        }
+
+        .analyze-btn:disabled {
+            background: #dce2d5;
+            color: #68756b;
+            cursor: not-allowed;
+        }
+
+
+        /* FEATURES PANEL */
+
+        .right-column {
+            display: flex;
+            flex-direction: column;
+            gap: 20px;
+        }
+
+        .features-panel h2 {
+            margin-bottom: 16px;
+        }
+
+        .feature-row {
+            display: flex;
+            align-items: center;
+            gap: 15px;
+            padding: 17px 0;
+            border-bottom: 1px solid var(--border);
+        }
+
+        .feature-row:last-child {
+            border-bottom: none;
+            padding-bottom: 0;
+        }
+
+        .feature-icon {
+            display: grid;
+            place-items: center;
+            width: 44px;
+            height: 44px;
+            flex-shrink: 0;
+            border-radius: 10px;
+            background: var(--light-sage);
+            color: var(--forest);
+            font-size: 23px;
+        }
+
+        .feature-row h4 {
+            color: var(--forest);
+            font-size: 14px;
+        }
+
+        .feature-row p {
+            color: var(--muted);
+            font-size: 12px;
+            margin-top: 4px;
+        }
+
+
+        /* PRIVACY CARD */
+
+        .privacy-card {
+            background: var(--light-sage);
+            padding: 23px;
+            border-radius: 16px;
+        }
+
+        .privacy-card h3 {
+            font-family: Georgia, serif;
+            font-size: 19px;
+            color: var(--forest);
+        }
+
+        .privacy-card p {
+            color: var(--muted);
+            font-size: 13px;
+            margin-top: 10px;
+        }
+
+
+        /* PDF VIEWER */
+
+        .preview-panel {
+            margin-top: 22px;
+        }
+
+        #pdfPreview {
+            width: 100%;
+            height: 550px;
+            border: 1px solid var(--border);
+            border-radius: 10px;
+        }
+
+        .open-pdf {
+            display: inline-block;
+            color: var(--forest);
+            font-size: 13px;
+            font-weight: bold;
+            margin-top: 10px;
+        }
+
+
+        /* WORKFLOW */
+
+        .workflow {
+            margin-top: 22px;
+        }
+
+        .workflow-steps {
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-wrap: wrap;
+            gap: 15px;
+            color: var(--forest);
+        }
+
+        .workflow-steps span {
+            background: var(--light-sage);
+            padding: 10px 25px;
+            border-radius: 25px;
+            font-size: 13px;
+        }
+
+
+        /* ANIMATIONS */
+
+        @keyframes floating {
+            0%, 100% {
+                transform: translateY(0);
+            }
+
+            50% {
+                transform: translateY(-8px);
+            }
+        }
+
+        @keyframes appear {
+            from {
+                opacity: 0;
+                transform: translateY(15px);
+            }
+
+            to {
+                opacity: 1;
+                transform: translateY(0);
+            }
+        }
+
+
+        /* RESPONSIVE DESIGN */
+
+        @media (max-width: 1100px) {
+
+            .workspace {
+                grid-template-columns: 200px minmax(0, 1fr);
+            }
+
+            .main-content {
+                padding: 0 22px 30px;
+            }
+
+            .content-grid {
+                grid-template-columns: 1fr;
+            }
+
+        }
+
+        @media (max-width: 700px) {
+
+            .workspace {
+                display: block;
+            }
+
+            .sidebar {
+                position: static;
+                height: auto;
+                padding: 18px;
+            }
+
+            .logo {
+                margin-bottom: 20px;
+            }
+
+            .sidebar-bottom,
+            .sidebar-label {
+                display: none;
+            }
+
+            .navigation {
+                flex-direction: row;
+                flex-wrap: wrap;
+                gap: 5px;
+            }
+
+            .navigation a {
+                font-size: 12px;
+                padding: 8px 10px;
+                gap: 6px;
+            }
+
+            .main-content {
+                padding: 0 15px 25px;
+            }
+
+            .upload-panel,
+            .features-panel,
+            .preview-panel {
+                padding: 18px;
+            }
+
+            .workflow-steps span {
+                padding: 8px 14px;
+            }
+
+            #pdfPreview {
+                height: 400px;
+            }
+
+        }
+
+        @media (prefers-reduced-motion: reduce) {
+
+            *,
+            *::before,
+            *::after {
+                animation: none !important;
+                transition: none !important;
+                scroll-behavior: auto !important;
+            }
+
+        }
+
+    </style>
+
+</head>
+
+<body>
+
+    <div class="workspace">
+
+        <!-- SIDEBAR -->
+
+        <aside class="sidebar">
+
+            <a href="../index.html" class="logo">
+
+                <div class="logo-icon">
+                    <span></span>
+                    <span></span>
+                </div>
+
+                Morph AI
+
+            </a>
+
+            <p class="sidebar-label">WORKSPACE</p>
+
+            <nav class="navigation">
+
+                <a href="../index.html">
+                    <span>⌂</span> Overview
+                </a>
+
+                <a href="./index.html"
+                   class="active"
+                   aria-current="page">
+
+                    <span>▤</span> MorphDocs
+
+                </a>
+
+                <a href="../index.html#morphweb">
+                    <span>◎</span> MorphWeb
+                </a>
+
+                <a href="#privacy">
+                    <span>⚙</span> Privacy
+                </a>
+
+            </nav>
+
+            <div class="sidebar-bottom">
+
+                <p>◇ Privacy-first design</p>
+
+                <small>Intelligence for everyone.</small>
+
+            </div>
+
+        </aside>
+
+
+        <!-- MAIN CONTENT -->
+
+        <main class="main-content">
+
+            <header class="topbar">
+
+                <p>Workspace / <strong>MorphDocs</strong></p>
+
+                <a href="../index.html">
+                    ← Back to home
+                </a>
+
+            </header>
+
+
+            <!-- PAGE HEADING -->
+
+            <section class="page-heading">
+
+                <p class="eyebrow">
+                    MORPH / DOCUMENT INTELLIGENCE
+                </p>
+
+                <h1>
+                    Understand the fine print<span>.</span>
+                </h1>
+
+                <p class="description">
+
+                    Turn complex documents into clear,
+                    understandable and actionable information.
+
+                </p>
+
+            </section>
+
+
+            <div class="content-grid">
+
+                <!-- DOCUMENT UPLOAD PANEL -->
+
+                <section class="upload-panel">
+
+                    <div class="panel-heading">
+
+                        <h2>New document</h2>
+
+                        <span class="badge">PDF</span>
+
+                    </div>
+
+                    <input
+                        type="file"
+                        id="fileInput"
+                        accept=".pdf,application/pdf"
+                        hidden
+                    >
+
+                    <div class="drop-zone" id="dropZone">
+
+                        <div class="document-art" aria-hidden="true">
+
+                            <div class="paper back-paper"></div>
+
+                            <div class="paper middle-paper"></div>
+
+                            <div class="paper front-paper">
+
+                                <span></span>
+                                <span></span>
+                                <span></span>
+                                <span></span>
+
+                            </div>
+
+                        </div>
+
+                        <h3>
+                            Drag & drop your document here
+                        </h3>
+
+                        <p>PDF format · Maximum 15 MB</p>
+
+                        <button type="button"
+                                id="browseBtn"
+                                class="primary-btn">
+
+                            Browse files
+
+                        </button>
+
+                    </div>
+
+
+                    <!-- SELECTED FILE INFORMATION -->
+
+                    <div class="selected-file"
+                         id="selectedFile"
+                         hidden>
+
+                        <div class="pdf-icon">PDF</div>
+
+                        <div class="file-details">
+
+                            <strong id="fileName"></strong>
+
+                            <p id="fileSize"></p>
+
+                        </div>
+
+                        <button type="button"
+                                class="remove-btn"
+                                id="removeBtn"
+                                aria-label="Remove document">
+
+                            ×
+
+                        </button>
+
+                    </div>
+
+                    <p class="message"
+                       id="message"
+                       role="status"
+                       aria-live="polite"></p>
+
+                    <button type="button"
+                            class="analyze-btn"
+                            id="analyzeBtn"
+                            disabled>
+
+                        ✦ Analyze document
+
+                    </button>
+
+                </section>
+
+
+                <!-- RIGHT COLUMN -->
+
+                <div class="right-column">
+
+                    <section class="features-panel">
+
+                        <h2>What MorphDocs will look for</h2>
+
+                        <div class="feature-row">
+
+                            <div class="feature-icon">▤</div>
+
+                            <div>
+                                <h4>Key information</h4>
+                                <p>Important facts and figures</p>
+                            </div>
+
+                        </div>
+
+                        <div class="feature-row">
+
+                            <div class="feature-icon">⚖</div>
+
+                            <div>
+                                <h4>Important clauses</h4>
+                                <p>Conditions and obligations</p>
+                            </div>
+
+                        </div>
+
+                        <div class="feature-row">
+
+                            <div class="feature-icon">◷</div>
+
+                            <div>
+                                <h4>Deadlines & payments</h4>
+                                <p>Dates, amounts and penalties</p>
+                            </div>
+
+                        </div>
+
+                        <div class="feature-row">
+
+                            <div class="feature-icon">◇</div>
+
+                            <div>
+                                <h4>Source references</h4>
+                                <p>Original document page numbers</p>
+                            </div>
+
+                        </div>
+
+                    </section>
+
+
+                    <!-- PRIVACY CARD -->
+
+                    <section class="privacy-card" id="privacy">
+
+                        <h3>◇ Your document, your choice.</h3>
+
+                        <p>
+                            Your selected document remains in
+                            your browser during this stage.
+                            Cloud AI is not connected yet.
+                        </p>
+
+                    </section>
+
+                </div>
+
+            </div>
+
+
+            <!-- PDF PREVIEW -->
+
+            <section class="preview-panel"
+                     id="previewPanel"
+                     hidden>
+
+                <div class="panel-heading">
+
+                    <h2>Original document preview</h2>
+
+                    <span class="badge">PDF Viewer</span>
+
+                </div>
+
+                <iframe id="pdfPreview"
+                        title="Original PDF document">
+                </iframe>
+
+                <a id="openPdf"
+                   class="open-pdf"
+                   target="_blank"
+                   rel="noopener noreferrer">
+
+                    Open PDF in a new tab ↗
+
+                </a>
+
+            </section>
+
+
+            <!-- WORKFLOW -->
+
+            <section class="workflow">
+
+                <p class="eyebrow">HOW IT WORKS</p>
+
+                <div class="workflow-steps">
+
+                    <span>↑ Upload</span>
+
+                    <b>→</b>
+
+                    <span>▤ Extract</span>
+
+                    <b>→</b>
+
+                    <span>✦ Understand</span>
+
+                </div>
+
+            </section>
+
+        </main>
+
+    </div>
+
+
+    <!-- JAVASCRIPT -->
+
+    <script>
+
+        const fileInput = document.getElementById("fileInput");
+        const browseBtn = document.getElementById("browseBtn");
+        const dropZone = document.getElementById("dropZone");
+
+        const selectedFile = document.getElementById("selectedFile");
+        const fileName = document.getElementById("fileName");
+        const fileSize = document.getElementById("fileSize");
+
+        const removeBtn = document.getElementById("removeBtn");
+        const analyzeBtn = document.getElementById("analyzeBtn");
+
+        const message = document.getElementById("message");
+
+        const previewPanel = document.getElementById("previewPanel");
+        const pdfPreview = document.getElementById("pdfPreview");
+        const openPdf = document.getElementById("openPdf");
+
+        let selectedDocument = null;
+        let previewURL = null;
+        let selectionVersion = 0;
+
+        const MAX_SIZE = 15 * 1024 * 1024;
+
+
+        // DISPLAY MESSAGE
+
+        function showMessage(text, isError = false) {
+
+            message.textContent = text;
+
+            message.classList.toggle("error", isError);
+
+        }
+
+
+        // OPEN FILE SELECTOR
+
+        browseBtn.addEventListener("click", () => {
+
+            fileInput.click();
+
+        });
+
+
+        // FILE SELECTION
+
+        fileInput.addEventListener("change", () => {
+
+            if (fileInput.files.length > 0) {
+
+                selectDocument(fileInput.files[0]);
+
+            }
+
+        });
+
+
+        // DRAG AND DROP
+
+        dropZone.addEventListener("dragover", event => {
+
+            event.preventDefault();
+
+            dropZone.classList.add("drag-over");
+
+        });
+
+        dropZone.addEventListener("dragleave", () => {
+
+            dropZone.classList.remove("drag-over");
+
+        });
+
+        dropZone.addEventListener("drop", event => {
+
+            event.preventDefault();
+
+            dropZone.classList.remove("drag-over");
+
+            if (event.dataTransfer.files.length > 0) {
+
+                selectDocument(event.dataTransfer.files[0]);
+
+            }
+
+        });
+
+
+        // VALIDATE AND SELECT DOCUMENT
+
+        async function selectDocument(file) {
+
+            clearDocument();
+
+            const version = selectionVersion;
+
+            if (!file.name.toLowerCase().endsWith(".pdf")) {
+
+                showMessage("Please select a PDF file.", true);
+
+                return;
+
+            }
+
+            if (file.size === 0 || file.size > MAX_SIZE) {
+
+                showMessage(
+                    "Please choose a non-empty PDF of up to 15 MB.",
+                    true
+                );
+
+                return;
+
+            }
+
+            try {
+
+                const header = await file.slice(0, 5).text();
+
+                if (version !== selectionVersion) return;
+
+                if (header !== "%PDF-") {
+
+                    showMessage("Invalid PDF document.", true);
+
+                    return;
+
+                }
+
+            } catch (error) {
+
+                if (version === selectionVersion) {
+
+                    showMessage("Unable to read this document.", true);
+
+                }
+
+                return;
+
+            }
+
+            selectedDocument = file;
+
+            fileName.textContent = file.name;
+
+            const sizeKB = file.size / 1024;
+
+            fileSize.textContent = sizeKB >= 1024
+                ? (sizeKB / 1024).toFixed(2) + " MB"
+                : sizeKB.toFixed(2) + " KB";
+
+            selectedFile.hidden = false;
+
+            analyzeBtn.disabled = false;
+
+            showMessage("Document selected successfully.");
+
+            displayPreview(file);
+
+        }
+
+
+        // DISPLAY PDF PREVIEW
+
+        function displayPreview(file) {
+
+            if (previewURL) {
+
+                URL.revokeObjectURL(previewURL);
+
+            }
+
+            previewURL = URL.createObjectURL(file);
+
+            pdfPreview.src = previewURL;
+
+            openPdf.href = previewURL;
+
+            previewPanel.hidden = false;
+
+        }
+
+
+        // REMOVE DOCUMENT
+
+        function clearDocument() {
+
+            selectionVersion++;
+
+            selectedDocument = null;
+
+            fileInput.value = "";
+
+            selectedFile.hidden = true;
+
+            previewPanel.hidden = true;
+
+            analyzeBtn.disabled = true;
+
+            fileName.textContent = "";
+
+            fileSize.textContent = "";
+
+            pdfPreview.removeAttribute("src");
+
+            openPdf.removeAttribute("href");
+
+            if (previewURL) {
+
+                URL.revokeObjectURL(previewURL);
+
+                previewURL = null;
+
+            }
+
+            showMessage("");
+
+        }
+
+        removeBtn.addEventListener("click", clearDocument);
+
+
+        // ANALYZE DOCUMENT
+
+        
+let dashboardFrame = null;
+
+// OPEN ANALYSIS DASHBOARD
+
+analyzeBtn.addEventListener("click", () => {
+
+    if (!selectedDocument) {
+
+        showMessage("Please select a document first.", true);
+
+        return;
+
+    }
+
+    // Create the dashboard viewer
+
+    dashboardFrame = document.createElement("iframe");
+
+    dashboardFrame.title = "MorphDocs Analysis Dashboard";
+
+    dashboardFrame.style.cssText = `
+        position: fixed;
+        inset: 0;
+        width: 100%;
+        height: 100vh;
+        border: none;
+        background: #f7f7f0;
+        z-index: 9999;
+    `;
+
+    dashboardFrame.addEventListener("load", () => {
+
+        dashboardFrame.contentWindow.postMessage(
+
+            {
+                type: "MORPH_DOCUMENT",
+                file: selectedDocument
+            },
+
+            window.location.origin
+
+        );
+
+    });
+
+    dashboardFrame.src = "./dashboard.html";
+
+    document.querySelector(".workspace").hidden = true;
+
+    document.body.appendChild(dashboardFrame);
+
+});
+
+
+// RETURN TO UPLOAD PAGE
+
+window.addEventListener("message", event => {
+
+    if (event.origin !== window.location.origin) return;
+
+    if (!dashboardFrame) return;
+
+    if (event.source !== dashboardFrame.contentWindow) return;
+
+    if (event.data?.type === "MORPH_BACK") {
+
+        dashboardFrame.remove();
+
+        dashboardFrame = null;
+
+        document.querySelector(".workspace").hidden = false;
+
+    }
+
+});
+
+
+
+        // RELEASE PREVIEW MEMORY
+
+        window.addEventListener("pagehide", event => {
+
+            if (!event.persisted && previewURL) {
+
+                URL.revokeObjectURL(previewURL);
+
+            }
+
+        });
+
+    </script>
+
+</body>
+</html>
