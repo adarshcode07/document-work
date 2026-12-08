@@ -146,6 +146,16 @@ def javascript():
     return FileResponse(BASE_DIR / "script.js")
 
 
+@app.get("/chatbot.css")
+def chatbot_stylesheet():
+    return FileResponse(BASE_DIR / "chatbot.css")
+
+
+@app.get("/chatbot.js")
+def chatbot_javascript():
+    return FileResponse(BASE_DIR / "chatbot.js")
+
+
 @app.get("/favicon.ico")
 def favicon():
     return Response(content=FAVICON_SVG, media_type="image/svg+xml")
@@ -171,6 +181,25 @@ def morphdocs(filename: str):
 
     path = BASE_DIR / "MorphDocs" / filename
 
+    if not path.is_file():
+        raise HTTPException(status_code=404, detail="File not found")
+
+    return FileResponse(path)
+
+
+@app.get("/Morph")
+@app.get("/Morph/")
+def morph_index():
+    return FileResponse(BASE_DIR / "Morph" / "index.html")
+
+
+@app.get("/Morph/{filename}")
+def morph_files(filename: str):
+    allowed_files = {"index.html", "style.css", "script.js"}
+    if filename not in allowed_files:
+        raise HTTPException(status_code=404, detail="File not found")
+
+    path = BASE_DIR / "Morph" / filename
     if not path.is_file():
         raise HTTPException(status_code=404, detail="File not found")
 

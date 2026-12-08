@@ -42,16 +42,24 @@ def test_frontend_routes_and_security_headers():
         "/index.html",
         "/style.css",
         "/script.js",
+        "/chatbot.css",
+        "/chatbot.js",
         "/favicon.ico",
         "/MorphDocs",
         "/MorphDocs/",
         "/MorphDocs/index.html",
         "/MorphDocs/dashboard.html",
+        "/Morph",
+        "/Morph/",
+        "/Morph/index.html",
     ]:
         res = client.get(path)
         assert res.status_code == 200, f"Expected 200 for {path}, got {res.status_code}"
         assert res.headers.get("x-content-type-options") == "nosniff"
         assert res.headers.get("x-frame-options") == "SAMEORIGIN"
+        if path in {"/", "/index.html", "/MorphDocs", "/MorphDocs/", "/MorphDocs/index.html", "/MorphDocs/dashboard.html", "/Morph", "/Morph/", "/Morph/index.html"}:
+            assert "chatbot.css" in res.text
+            assert "chatbot.js" in res.text
 
     missing = client.get("/MorphDocs/secret.env")
     assert missing.status_code == 404
