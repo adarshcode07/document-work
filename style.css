@@ -757,6 +757,7 @@ footer {
 
     .hero-visual {
         height: 430px;
+        overflow: hidden;
     }
 
     .document {
@@ -796,6 +797,33 @@ footer {
 
     .module-card {
         padding: 25px;
+    }
+}
+
+@media (max-width: 450px) {
+    .hero-visual {
+        height: 400px;
+    }
+
+    .document {
+        width: 45%;
+        min-height: 250px;
+        top: 68px;
+        padding: 12px;
+    }
+
+    .insight-card {
+        width: 48%;
+        padding: 9px;
+    }
+
+    .accessibility-card {
+        width: 60%;
+        bottom: 18px;
+    }
+
+    .visual-caption {
+        bottom: 0;
     }
 }
 

@@ -1091,6 +1091,16 @@
 
         // DRAG AND DROP
 
+        window.addEventListener("dragover", event => {
+            event.preventDefault();
+        });
+
+        window.addEventListener("drop", event => {
+            if (!dropZone.contains(event.target)) {
+                event.preventDefault();
+            }
+        });
+
         dropZone.addEventListener("dragover", event => {
 
             event.preventDefault();
@@ -1099,9 +1109,11 @@
 
         });
 
-        dropZone.addEventListener("dragleave", () => {
+        dropZone.addEventListener("dragleave", event => {
 
-            dropZone.classList.remove("drag-over");
+            if (!dropZone.contains(event.relatedTarget)) {
+                dropZone.classList.remove("drag-over");
+            }
 
         });
 
@@ -1111,10 +1123,9 @@
 
             dropZone.classList.remove("drag-over");
 
-            if (event.dataTransfer.files.length > 0) {
-
-                selectDocument(event.dataTransfer.files[0]);
-
+            const files = event.dataTransfer?.files;
+            if (files && files.length > 0) {
+                selectDocument(files[0], files.length > 1);
             }
 
         });
@@ -1122,7 +1133,7 @@
 
         // VALIDATE AND SELECT DOCUMENT
 
-        async function selectDocument(file) {
+        async function selectDocument(file, multipleDropped = false) {
 
             clearDocument();
 
@@ -1187,7 +1198,11 @@
 
             analyzeBtn.disabled = false;
 
-            showMessage("Document selected successfully.");
+            showMessage(
+                multipleDropped
+                    ? "Multiple files dropped. Selected the first PDF."
+                    : "Document selected successfully."
+            );
 
             displayPreview(file);
 
@@ -1259,17 +1274,31 @@
         
 let dashboardFrame = null;
 
+function closeDashboardFrame() {
+    if (!dashboardFrame) return;
+    dashboardFrame.remove();
+    dashboardFrame = null;
+    document.querySelector(".workspace").hidden = false;
+    analyzeBtn.disabled = !selectedDocument;
+    if (selectedDocument) {
+        analyzeBtn.focus();
+    } else {
+        browseBtn.focus();
+    }
+}
+
 // OPEN ANALYSIS DASHBOARD
 
 analyzeBtn.addEventListener("click", () => {
 
     if (!selectedDocument) {
-
         showMessage("Please select a document first.", true);
-
         return;
-
     }
+
+    if (dashboardFrame) return;
+
+    analyzeBtn.disabled = true;
 
     // Create the dashboard viewer
 
@@ -1289,16 +1318,17 @@ analyzeBtn.addEventListener("click", () => {
 
     dashboardFrame.addEventListener("load", () => {
 
-        dashboardFrame.contentWindow.postMessage(
+        if (!dashboardFrame || !dashboardFrame.contentWindow) return;
 
+        dashboardFrame.contentWindow.postMessage(
             {
                 type: "MORPH_DOCUMENT",
                 file: selectedDocument
             },
-
             window.location.origin
-
         );
+
+        dashboardFrame.contentWindow.focus();
 
     });
 
@@ -1322,15 +1352,15 @@ window.addEventListener("message", event => {
     if (event.source !== dashboardFrame.contentWindow) return;
 
     if (event.data?.type === "MORPH_BACK") {
-
-        dashboardFrame.remove();
-
-        dashboardFrame = null;
-
-        document.querySelector(".workspace").hidden = false;
-
+        closeDashboardFrame();
     }
 
+});
+
+document.addEventListener("keydown", event => {
+    if (event.key === "Escape" && dashboardFrame) {
+        closeDashboardFrame();
+    }
 });
 
 

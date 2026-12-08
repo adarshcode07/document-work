@@ -1,49 +1,79 @@
-
+const navbar = document.querySelector(".navbar");
 const menuToggle = document.getElementById("menuToggle");
 const navLinks = document.getElementById("navLinks");
 const links = document.querySelectorAll(".nav-links a");
 
-// Open and close mobile navigation
-menuToggle.addEventListener("click", () => {
-
-    const isOpen = navLinks.classList.toggle("open");
-
+function setMenuOpen(isOpen) {
+    if (!navLinks || !menuToggle) return;
+    navLinks.classList.toggle("open", isOpen);
     menuToggle.textContent = isOpen ? "✕" : "☰";
+    menuToggle.setAttribute("aria-expanded", String(isOpen));
+}
 
-    menuToggle.setAttribute("aria-expanded", isOpen);
-});
+function setActiveLink(targetHref) {
+    links.forEach(item => {
+        item.classList.toggle("active", item.getAttribute("href") === targetHref);
+    });
+}
 
-// Update the active navigation link
-links.forEach(link => {
-
-    link.addEventListener("click", () => {
-
-        links.forEach(item => {
-            item.classList.remove("active");
-        });
-
-        link.classList.add("active");
-
-        // Close mobile menu after selecting a section
-        navLinks.classList.remove("open");
-
-        menuToggle.textContent = "☰";
-
-        menuToggle.setAttribute("aria-expanded", "false");
+if (menuToggle && navLinks) {
+    // Open and close mobile navigation
+    menuToggle.addEventListener("click", () => {
+        const willOpen = !navLinks.classList.contains("open");
+        setMenuOpen(willOpen);
     });
 
-});
+    // Update active link and close mobile menu after selecting a section
+    links.forEach(link => {
+        link.addEventListener("click", () => {
+            setActiveLink(link.getAttribute("href"));
+            setMenuOpen(false);
+        });
+    });
 
-// Close the mobile menu using Escape
-document.addEventListener("keydown", event => {
+    // Close mobile menu when clicking outside the navbar
+    document.addEventListener("click", event => {
+        if (navbar && !navbar.contains(event.target) && navLinks.classList.contains("open")) {
+            setMenuOpen(false);
+        }
+    });
 
-    if (event.key === "Escape") {
+    // Close mobile menu using Escape
+    document.addEventListener("keydown", event => {
+        if (event.key === "Escape" && navLinks.classList.contains("open")) {
+            setMenuOpen(false);
+            menuToggle.focus();
+        }
+    });
 
-        navLinks.classList.remove("open");
-
-        menuToggle.textContent = "☰";
-
-        menuToggle.setAttribute("aria-expanded", "false");
+    // Reset mobile menu state when resizing to desktop width
+    const desktopQuery = window.matchMedia("(min-width: 701px)");
+    const handleViewportChange = event => {
+        if (event.matches) {
+            setMenuOpen(false);
+        }
+    };
+    if (desktopQuery.addEventListener) {
+        desktopQuery.addEventListener("change", handleViewportChange);
     }
+}
 
-});
+// Keep active navigation link synced with visible section while scrolling
+if ("IntersectionObserver" in window) {
+    const trackedSections = ["home", "morphweb", "about"]
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+
+    const observer = new IntersectionObserver(
+        entries => {
+            entries.forEach(entry => {
+                if (entry.isIntersecting) {
+                    setActiveLink("#" + entry.target.id);
+                }
+            });
+        },
+        { rootMargin: "-35% 0px -55% 0px", threshold: 0 }
+    );
+
+    trackedSections.forEach(section => observer.observe(section));
+}

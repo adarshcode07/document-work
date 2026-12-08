@@ -43,7 +43,8 @@
 
         button:focus-visible,
         a:focus-visible,
-        select:focus-visible {
+        select:focus-visible,
+        input:focus-visible {
             outline: 3px solid #a35e42;
             outline-offset: 3px;
         }
@@ -585,7 +586,8 @@
             margin: 10px 0 18px;
         }
 
-        #questionSelect {
+        #questionSelect,
+        .question-input {
             width: 100%;
             padding: 13px;
             background: white;
@@ -593,6 +595,47 @@
             color: var(--text);
             border-radius: 9px;
             font-size: 13px;
+            font-family: inherit;
+        }
+
+        .question-input {
+            margin-top: 10px;
+        }
+
+        .extracted-source {
+            margin-top: 14px;
+            background: #fffefa;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            padding: 16px;
+        }
+
+        .extracted-text {
+            margin-top: 10px;
+            white-space: pre-wrap;
+            overflow-wrap: anywhere;
+            font-family: inherit;
+            font-size: 13px;
+            line-height: 1.7;
+            max-height: 220px;
+            overflow-y: auto;
+            color: var(--text);
+        }
+
+        .extracted-text mark {
+            background: #fff0c7;
+            color: #50452b;
+            padding: 1px 3px;
+            border-radius: 3px;
+        }
+
+        .page-jump-select {
+            padding: 6px 10px;
+            border: 1px solid var(--border);
+            border-radius: 8px;
+            background: white;
+            color: var(--forest);
+            font-size: 12px;
         }
 
         #askBtn {
@@ -654,6 +697,10 @@
                 padding: 20px;
             }
 
+            #pdfViewer {
+                height: 360px;
+            }
+
             .insight-card {
                 padding: 12px;
             }
@@ -661,6 +708,12 @@
             .tab {
                 padding: 9px;
                 font-size: 12px;
+            }
+        }
+
+        @media (max-width: 480px) {
+            .insights-grid {
+                grid-template-columns: 1fr;
             }
         }
 
@@ -693,11 +746,11 @@
 
         <div class="top-actions">
 
-            <button class="secondary-btn" id="backBtn">
+            <button type="button" class="secondary-btn" id="backBtn">
                 ← New document
             </button>
 
-            <button class="primary-btn" id="demoBtn">
+            <button type="button" class="primary-btn" id="demoBtn">
                 Try sample analysis
             </button>
 
@@ -735,7 +788,7 @@
                 <p id="documentMeta">Document analysis workspace</p>
             </div>
 
-            <span class="badge" id="analysisStatus">
+            <span class="badge" id="analysisStatus" aria-live="polite">
                 Awaiting document
             </span>
 
@@ -763,6 +816,23 @@
                     <iframe id="pdfViewer"
                             title="Original uploaded PDF">
                     </iframe>
+
+                    <div id="realSourceBox" class="extracted-source" hidden>
+
+                        <div class="panel-heading" style="margin-bottom: 8px;">
+                            <span class="paper-label" style="border-bottom: none; padding-bottom: 0;">EXTRACTED PAGE TEXT</span>
+                            <select id="realPageSelect" class="page-jump-select" aria-label="Jump to document page"></select>
+                        </div>
+
+                        <pre id="realExtractedText" class="extracted-text"></pre>
+
+                        <div class="viewer-controls">
+                            <button type="button" id="realPrevPage" aria-label="Previous document page">←</button>
+                            <span id="realPageNumber"></span>
+                            <button type="button" id="realNextPage" aria-label="Next document page">→</button>
+                        </div>
+
+                    </div>
 
                 </div>
 
@@ -795,14 +865,14 @@
 
                     <div class="viewer-controls">
 
-                        <button id="previousPage"
+                        <button type="button" id="previousPage"
                                 aria-label="Previous sample excerpt">
                             ←
                         </button>
 
                         <span id="pageNumber"></span>
 
-                        <button id="nextPage"
+                        <button type="button" id="nextPage"
                                 aria-label="Next sample excerpt">
                             →
                         </button>
@@ -828,14 +898,121 @@
 
                 </div>
 
-                <div id="analysisEmpty" class="empty-state">
+                <div id="analysisEmpty" class="empty-state" role="status" aria-live="polite">
 
-                    <h3>Ready for intelligence.</h3>
+                    <h3 id="emptyTitle">Ready for intelligence.</h3>
 
-                    <p>
+                    <p id="emptyDescription">
                         The PDF viewer is ready. We will connect
                         the extraction and AI engines next.
                     </p>
+
+                    <button type="button" class="primary-btn" id="retryBtn" hidden>
+                        Retry analysis
+                    </button>
+
+                </div>
+
+
+                <!-- REAL DOCUMENT ANALYSIS -->
+
+                <div id="realAnalysis" hidden>
+
+                    <div class="tabs" role="tablist" aria-label="Document analysis sections">
+
+                        <button type="button"
+                                class="tab active"
+                                role="tab"
+                                aria-selected="true"
+                                aria-controls="realOverview"
+                                data-tab="realOverview">
+                            Overview
+                        </button>
+
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="realClauses"
+                                data-tab="realClauses">
+                            Clauses
+                        </button>
+
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="realTimeline"
+                                data-tab="realTimeline">
+                            Timeline
+                        </button>
+
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="realAsk"
+                                data-tab="realAsk">
+                            Ask AI
+                        </button>
+
+                    </div>
+
+                    <div class="tab-content" id="realOverview" role="tabpanel">
+                        <div class="insights-grid" id="realInsightsGrid"></div>
+
+                        <div class="summary-card">
+                            <h3>✦ Simplified summary</h3>
+                            <p id="realSummaryText"></p>
+                        </div>
+
+                        <div class="alert-section" id="realAlertSection" hidden>
+                            <h3>Conditions requiring attention</h3>
+                            <div id="realAlertsList"></div>
+                        </div>
+                    </div>
+
+                    <div class="tab-content" id="realClauses" role="tabpanel" hidden>
+                        <div id="realClausesList"></div>
+                    </div>
+
+                    <div class="tab-content" id="realTimeline" role="tabpanel" hidden>
+                        <h2 class="ask-heading">Important dates</h2>
+                        <div class="timeline" id="realTimelineList"></div>
+                    </div>
+
+                    <div class="tab-content" id="realAsk" role="tabpanel" hidden>
+                        <h2 class="ask-heading">Ask Morph AI</h2>
+
+                        <p class="ask-description" id="realAskDescription">
+                            Choose a suggested question or ask your own about this document.
+                        </p>
+
+                        <select id="realQuestionSelect"
+                                class="question-input"
+                                style="margin-top: 0;"
+                                aria-label="Choose suggested question">
+                        </select>
+
+                        <input type="text"
+                               id="realQuestionInput"
+                               class="question-input"
+                               maxlength="500"
+                               placeholder="Or type your own question about this PDF..."
+                               aria-label="Ask a custom question about the document">
+
+                        <button type="button" class="primary-btn" id="realAskBtn" style="margin-top: 12px; width: 100%;">
+                            ✦ Get answer
+                        </button>
+
+                        <div class="answer-box" id="realAnswerBox" aria-live="polite" hidden>
+                            <h4 id="realAnswerLabel">Document answer</h4>
+                            <p id="realAnswerText"></p>
+                            <button type="button" class="source-btn" id="realAnswerSource">
+                                View source ↗
+                            </button>
+                        </div>
+                    </div>
 
                 </div>
 
@@ -844,24 +1021,40 @@
 
                 <div id="sampleAnalysis" hidden>
 
-                    <div class="tabs">
+                    <div class="tabs" role="tablist" aria-label="Sample analysis sections">
 
-                        <button class="tab active"
+                        <button type="button"
+                                class="tab active"
+                                role="tab"
+                                aria-selected="true"
+                                aria-controls="overview"
                                 data-tab="overview">
                             Overview
                         </button>
 
-                        <button class="tab"
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="clauses"
                                 data-tab="clauses">
                             Clauses
                         </button>
 
-                        <button class="tab"
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="timeline"
                                 data-tab="timeline">
                             Timeline
                         </button>
 
-                        <button class="tab"
+                        <button type="button"
+                                class="tab"
+                                role="tab"
+                                aria-selected="false"
+                                aria-controls="ask"
                                 data-tab="ask">
                             Ask AI
                         </button>
@@ -871,11 +1064,11 @@
 
                     <!-- OVERVIEW TAB -->
 
-                    <div class="tab-content" id="overview">
+                    <div class="tab-content" id="overview" role="tabpanel">
 
                         <div class="insights-grid">
 
-                            <button class="insight-card" data-page="2">
+                            <button type="button" class="insight-card" data-page="2">
 
                                 <div class="insight-top">
                                     <span class="insight-icon">₹</span>
@@ -887,7 +1080,7 @@
 
                             </button>
 
-                            <button class="insight-card" data-page="3">
+                            <button type="button" class="insight-card" data-page="3">
 
                                 <div class="insight-top">
                                     <span class="insight-icon">◇</span>
@@ -899,7 +1092,7 @@
 
                             </button>
 
-                            <button class="insight-card" data-page="4">
+                            <button type="button" class="insight-card" data-page="4">
 
                                 <div class="insight-top">
                                     <span class="insight-icon">◷</span>
@@ -911,7 +1104,7 @@
 
                             </button>
 
-                            <button class="insight-card" data-page="2">
+                            <button type="button" class="insight-card" data-page="2">
 
                                 <div class="insight-top">
                                     <span class="insight-icon">▦</span>
@@ -946,7 +1139,7 @@
 
                             <h3>Conditions requiring attention</h3>
 
-                            <button class="alert-card" data-page="4">
+                            <button type="button" class="alert-card" data-page="4">
 
                                 <div>
                                     <strong>⚠ Early departure fee</strong>
@@ -957,7 +1150,7 @@
 
                             </button>
 
-                            <button class="alert-card" data-page="5">
+                            <button type="button" class="alert-card" data-page="5">
 
                                 <div>
                                     <strong>Additional maintenance</strong>
@@ -975,30 +1168,30 @@
 
                     <!-- CLAUSES TAB -->
 
-                    <div class="tab-content" id="clauses" hidden>
+                    <div class="tab-content" id="clauses" role="tabpanel" hidden>
 
                         <div class="clause">
                             <h3>Notice requirement</h3>
                             <p>Give at least 60 days of written notice before early termination.</p>
-                            <button class="source-btn" data-page="4">Page 4 ↗</button>
+                            <button type="button" class="source-btn" data-page="4">Page 4 ↗</button>
                         </div>
 
                         <div class="clause">
                             <h3>Security deposit refund</h3>
                             <p>The balance is returned within 30 days of handover and key return, subject to deductions.</p>
-                            <button class="source-btn" data-page="3">Page 3 ↗</button>
+                            <button type="button" class="source-btn" data-page="3">Page 3 ↗</button>
                         </div>
 
                         <div class="clause">
                             <h3>Minimum occupation period</h3>
                             <p>Four months. Early departure attracts a ₹15,000 charge unless waived in writing.</p>
-                            <button class="source-btn" data-page="4">Page 4 ↗</button>
+                            <button type="button" class="source-btn" data-page="4">Page 4 ↗</button>
                         </div>
 
                         <div class="clause">
                             <h3>Monthly maintenance</h3>
                             <p>An additional ₹1,200 is payable every month.</p>
-                            <button class="source-btn" data-page="5">Page 5 ↗</button>
+                            <button type="button" class="source-btn" data-page="5">Page 5 ↗</button>
                         </div>
 
                     </div>
@@ -1006,7 +1199,7 @@
 
                     <!-- TIMELINE TAB -->
 
-                    <div class="tab-content" id="timeline" hidden>
+                    <div class="tab-content" id="timeline" role="tabpanel" hidden>
 
                         <h2 class="ask-heading">Important dates</h2>
 
@@ -1039,7 +1232,7 @@
 
                     <!-- ASK AI TAB -->
 
-                    <div class="tab-content" id="ask" hidden>
+                    <div class="tab-content" id="ask" role="tabpanel" hidden>
 
                         <h2 class="ask-heading">Ask Morph AI</h2>
 
@@ -1065,17 +1258,17 @@
 
                         </select>
 
-                        <button class="primary-btn" id="askBtn">
+                        <button type="button" class="primary-btn" id="askBtn">
                             ✦ Get answer
                         </button>
 
-                        <div class="answer-box" id="answerBox" hidden>
+                        <div class="answer-box" id="answerBox" aria-live="polite" hidden>
 
                             <h4>Sample answer</h4>
 
                             <p id="answerText"></p>
 
-                            <button class="source-btn" id="answerSource">
+                            <button type="button" class="source-btn" id="answerSource">
                                 View source ↗
                             </button>
 
@@ -1108,7 +1301,16 @@
         let pdfURL = null;
         let sampleMode = false;
         let currentPage = 2;
+        let currentAnalysisData = null;
+        let currentRealPage = 1;
+        let requestNumber = 0;
+        let analyzeController = null;
+        let askController = null;
+        let askInFlight = false;
+        let askHistory = [];
 
+        const ANALYZE_TIMEOUT_MS = 30000;
+        const ASK_TIMEOUT_MS = 20000;
 
         // SAMPLE DOCUMENT DATA
 
@@ -1117,558 +1319,696 @@
                 title: "Term of occupancy and rent",
                 text: "The monthly base rent payable by the Resident is INR 15,000. The agreed term is 11 months, beginning on 1 January 2027 and ending on 30 November 2027."
             },
-
             3: {
                 title: "Security deposit",
                 text: "The Resident shall provide a refundable security deposit of INR 50,000. The remaining deposit is to be returned within 30 calendar days following vacant possession and return of all keys."
             },
-
             4: {
                 title: "Termination and notice",
                 text: "At least 60 calendar days' written notice is required for early termination. Voluntary departure before completing four months attracts an INR 15,000 charge unless waived in writing."
             },
-
             5: {
                 title: "Maintenance contributions",
                 text: "In addition to the base rent, the Resident shall contribute INR 1,200 per month toward common-area maintenance."
             }
         };
 
+        // TAB NAVIGATION (SHARED FOR SAMPLE AND REAL ANALYSIS)
 
-        // TAB NAVIGATION
+        function setupTabGroup(containerId) {
+            const container = get(containerId);
+            if (!container) return;
 
-        const tabs = document.querySelectorAll(".tab");
+            const tabs = Array.from(container.querySelectorAll(".tab"));
+            const panels = Array.from(container.querySelectorAll(".tab-content"));
 
-        tabs.forEach(tab => {
+            function activateTab(tab) {
+                tabs.forEach(item => {
+                    const isActive = item === tab;
+                    item.classList.toggle("active", isActive);
+                    item.setAttribute("aria-selected", String(isActive));
+                });
 
-            tab.addEventListener("click", () => {
+                panels.forEach(panel => {
+                    panel.hidden = panel.id !== tab.dataset.tab;
+                });
+            }
 
-                tabs.forEach(item =>
-                    item.classList.remove("active")
-                );
+            tabs.forEach((tab, index) => {
+                tab.addEventListener("click", () => activateTab(tab));
 
-                document.querySelectorAll(".tab-content")
-                    .forEach(content => content.hidden = true);
-
-                tab.classList.add("active");
-
-                get(tab.dataset.tab).hidden = false;
-
+                tab.addEventListener("keydown", event => {
+                    if (event.key !== "ArrowRight" && event.key !== "ArrowLeft") return;
+                    event.preventDefault();
+                    const offset = event.key === "ArrowRight" ? 1 : -1;
+                    const nextTab = tabs[(index + offset + tabs.length) % tabs.length];
+                    activateTab(nextTab);
+                    nextTab.focus();
+                });
             });
+        }
 
-        });
+        function resetTabsToFirst(containerId) {
+            const container = get(containerId);
+            if (!container) return;
+            const firstTab = container.querySelector(".tab");
+            if (firstTab) firstTab.click();
+        }
 
+        setupTabGroup("sampleAnalysis");
+        setupTabGroup("realAnalysis");
 
-        // SOURCE PAGE NAVIGATION
+        // SOURCE PAGE NAVIGATION (SAMPLE MODE)
 
         function showPage(page) {
-
             if (!sourcePages[page]) return;
 
             currentPage = page;
-
-            get("sourceTitle").textContent =
-                sourcePages[page].title;
-
-            get("sourceText").textContent =
-                sourcePages[page].text;
-
-            get("pageBadge").textContent =
-                "Page " + page;
-
-            get("pageNumber").textContent =
-                "Excerpt " + (page - 1) + " of 4";
-
-            get("sourceNote").textContent =
-                "Illustrative excerpt from sample page " + page;
-
+            get("sourceTitle").textContent = sourcePages[page].title;
+            get("sourceText").textContent = sourcePages[page].text;
+            get("pageBadge").textContent = "Page " + page;
+            get("pageNumber").textContent = "Excerpt " + (page - 1) + " of 4";
+            get("sourceNote").textContent = "Illustrative excerpt from sample page " + page;
             get("previousPage").disabled = page === 2;
             get("nextPage").disabled = page === 5;
-
         }
 
-
-        document.querySelectorAll("[data-page]")
-            .forEach(button => {
-
-                button.addEventListener("click", () => {
-
-                    showPage(Number(button.dataset.page));
-
-                });
-
+        get("sampleAnalysis").querySelectorAll("[data-page]").forEach(button => {
+            button.addEventListener("click", () => {
+                showPage(Number(button.dataset.page));
             });
-
+        });
 
         get("previousPage").addEventListener("click", () => {
-
             showPage(currentPage - 1);
-
         });
-
 
         get("nextPage").addEventListener("click", () => {
-
             showPage(currentPage + 1);
-
         });
 
+        // HELPERS
+
+        function setEmptyState(title, description, showRetry = false) {
+            get("emptyTitle").textContent = title;
+            get("emptyDescription").textContent = description;
+            get("retryBtn").hidden = !showRetry;
+        }
+
+        async function parseErrorMessage(response, fallback) {
+            try {
+                const raw = await response.text();
+                if (!raw) return fallback;
+                const parsed = JSON.parse(raw);
+                if (typeof parsed.detail === "string") return parsed.detail;
+                if (Array.isArray(parsed.detail) && parsed.detail[0]?.msg) {
+                    return parsed.detail[0].msg;
+                }
+                return parsed.message || fallback;
+            } catch {
+                return fallback;
+            }
+        }
+
+        function renderTextWithHighlight(targetElement, text, highlight) {
+            targetElement.replaceChildren();
+            if (!text) {
+                targetElement.textContent = "No extractable text found on this page. OCR may be required.";
+                return;
+            }
+            if (!highlight) {
+                targetElement.textContent = text;
+                return;
+            }
+            const idx = text.toLowerCase().indexOf(highlight.toLowerCase());
+            if (idx === -1) {
+                targetElement.textContent = text;
+                return;
+            }
+            const before = document.createTextNode(text.slice(0, idx));
+            const mark = document.createElement("mark");
+            mark.textContent = text.slice(idx, idx + highlight.length);
+            const after = document.createTextNode(text.slice(idx + highlight.length));
+            targetElement.append(before, mark, after);
+        }
 
         // SHOW THE SELECTED REAL PDF
 
         function showUploadedDocument() {
-
             sampleMode = false;
+
+            if (analyzeController) {
+                analyzeController.abort();
+                analyzeController = null;
+            }
 
             get("sampleAnalysis").hidden = true;
             get("sampleViewer").hidden = true;
-            get("analysisEmpty").hidden = false;
-
             get("demoBtn").textContent = "Try sample analysis";
-            get("engineBadge").textContent = "Backend pending";
-            get("pageBadge").textContent = "PDF Viewer";
 
             if (!uploadedFile) {
-
                 get("emptyViewer").hidden = false;
                 get("realViewer").hidden = true;
+                get("realSourceBox").hidden = true;
+                get("realAnalysis").hidden = true;
+                get("analysisEmpty").hidden = false;
+                setEmptyState(
+                    "Ready for intelligence.",
+                    "Upload a PDF from MorphDocs or try the sample analysis."
+                );
 
-                get("documentName").textContent =
-                    "No document selected";
-
-                get("documentMeta").textContent =
-                    "Document analysis workspace";
-
-                get("analysisStatus").textContent =
-                    "Awaiting document";
-
+                get("documentName").textContent = "No document selected";
+                get("documentMeta").textContent = "Document analysis workspace";
+                get("analysisStatus").textContent = "Awaiting document";
+                get("engineBadge").textContent = "Backend ready";
+                get("pageBadge").textContent = "PDF Viewer";
                 return;
-
             }
 
             if (pdfURL) URL.revokeObjectURL(pdfURL);
-
             pdfURL = URL.createObjectURL(uploadedFile);
-
             get("pdfViewer").src = pdfURL;
 
             get("documentName").textContent = uploadedFile.name;
-
-            get("documentMeta").textContent =
-                (uploadedFile.size / 1024).toFixed(2) + " KB";
-
-            get("analysisStatus").textContent =
-                "Awaiting analysis";
+            const sizeKB = uploadedFile.size / 1024;
+            get("documentMeta").textContent = sizeKB >= 1024
+                ? (sizeKB / 1024).toFixed(2) + " MB"
+                : sizeKB.toFixed(2) + " KB";
 
             get("emptyViewer").hidden = true;
             get("realViewer").hidden = false;
+            get("pageBadge").textContent = "PDF Viewer";
 
-analyzeRealDocument();
-
+            if (currentAnalysisData) {
+                displayDocumentResults(currentAnalysisData);
+            } else {
+                get("realSourceBox").hidden = true;
+                get("realAnalysis").hidden = true;
+                get("analysisEmpty").hidden = false;
+                analyzeRealDocument();
+            }
         }
-
 
         // DISPLAY SAMPLE ANALYSIS
 
         function showSample() {
-
             sampleMode = true;
-requestNumber++;
+            requestNumber++;
 
-get("analysisEmpty").style.display = "";
-            get("documentName").textContent =
-                "Sample Rental Agreement.pdf";
+            if (analyzeController) {
+                analyzeController.abort();
+                analyzeController = null;
+            }
 
-            get("documentMeta").textContent =
-                "10 pages · Fictional sample document";
-
-            get("analysisStatus").textContent =
-                "Demo mode";
-
-            get("engineBadge").textContent =
-                "Sample data";
-
-            get("demoBtn").textContent =
-                "Exit sample analysis";
+            get("documentName").textContent = "Sample Rental Agreement.pdf";
+            get("documentMeta").textContent = "10 pages · Fictional sample document";
+            get("analysisStatus").textContent = "Demo mode";
+            get("engineBadge").textContent = "Sample data";
+            get("demoBtn").textContent = "Exit sample analysis";
 
             get("realViewer").hidden = true;
             get("emptyViewer").hidden = true;
             get("analysisEmpty").hidden = true;
+            get("realAnalysis").hidden = true;
 
             get("sampleViewer").hidden = false;
             get("sampleAnalysis").hidden = false;
 
             showPage(2);
-
         }
 
-
         get("demoBtn").addEventListener("click", () => {
-
             if (sampleMode) {
-
                 showUploadedDocument();
-
             } else {
-
                 showSample();
-
             }
-
         });
-
 
         // SAMPLE QUESTION ANSWERING
 
         const answers = {
-
             deposit: {
                 text: "The remaining deposit is due within 30 days after handover and return of all keys, subject to documented deductions.",
                 page: 3
             },
-
             leave: {
                 text: "Leaving before completing four months attracts a ₹15,000 charge, unless both parties agree to a written waiver.",
                 page: 4
             },
-
             expenses: {
                 text: "Monthly rent is ₹15,000 and maintenance is ₹1,200. The combined fixed monthly expenses are ₹16,200, excluding utilities.",
                 page: 5
             }
-
         };
 
-
         get("askBtn").addEventListener("click", () => {
-
             const answer = answers[get("questionSelect").value];
-
+            if (!answer) return;
             get("answerText").textContent = answer.text;
-
             get("answerBox").hidden = false;
-
-            get("answerSource").onclick = () => {
-
-                showPage(answer.page);
-
-            };
-
+            get("answerSource").onclick = () => showPage(answer.page);
         });
 
+        // ANALYZE REAL DOCUMENT VIA FASTAPI BACKEND
+
+        async function analyzeRealDocument() {
+            if (!uploadedFile) return;
+
+            if (analyzeController) {
+                analyzeController.abort();
+            }
+
+            const request = ++requestNumber;
+            const controller = new AbortController();
+            analyzeController = controller;
+            const timeoutId = setTimeout(() => controller.abort(), ANALYZE_TIMEOUT_MS);
+
+            currentAnalysisData = null;
+            askHistory = [];
+
+            get("realAnalysis").hidden = true;
+            get("analysisEmpty").hidden = false;
+            setEmptyState("Analyzing your document...", "Extracting pages, clauses, and key figures.");
+
+            get("analysisStatus").textContent = "Analyzing...";
+            get("engineBadge").textContent = "Processing";
+
+            const formData = new FormData();
+            formData.append("file", uploadedFile);
+
+            try {
+                const response = await fetch("/api/analyze", {
+                    method: "POST",
+                    body: formData,
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    const detail = await parseErrorMessage(
+                        response,
+                        `Server returned status ${response.status}.`
+                    );
+                    throw new Error(detail);
+                }
+
+                const data = await response.json();
+
+                if (request !== requestNumber || sampleMode) return;
+
+                currentAnalysisData = data;
+                displayDocumentResults(data);
+            } catch (error) {
+                if (request !== requestNumber || sampleMode) return;
+
+                const isAbort = error.name === "AbortError";
+                const errorText = isAbort
+                    ? "Analysis timed out. Please try again."
+                    : (error.message || "Unable to analyze this document.");
+
+                setEmptyState("Analysis could not complete", errorText, true);
+                get("analysisStatus").textContent = "Analysis failed";
+                get("engineBadge").textContent = "Error";
+                console.error(error);
+            } finally {
+                clearTimeout(timeoutId);
+                if (analyzeController === controller) {
+                    analyzeController = null;
+                }
+            }
+        }
+
+        get("retryBtn").addEventListener("click", () => {
+            if (uploadedFile && !sampleMode) {
+                analyzeRealDocument();
+            }
+        });
+
+        // DISPLAY REAL DOCUMENT RESULTS IN EXISTING DESIGN SYSTEM
+
+        function displayDocumentResults(data) {
+            get("analysisEmpty").hidden = true;
+            get("realAnalysis").hidden = false;
+            get("realSourceBox").hidden = false;
+
+            get("analysisStatus").textContent = "Analysis complete";
+            get("engineBadge").textContent = data.ai_used ? "AI enhanced" : "Text extraction";
+            get("documentMeta").textContent = `${data.page_count} page${data.page_count === 1 ? "" : "s"} · ${data.document_type || "PDF Document"}`;
+
+            resetTabsToFirst("realAnalysis");
+
+            // 1. Insights grid
+            const insightsGrid = get("realInsightsGrid");
+            insightsGrid.replaceChildren();
+
+            if (Array.isArray(data.insights) && data.insights.length > 0) {
+                data.insights.forEach(insight => {
+                    const card = document.createElement("button");
+                    card.type = "button";
+                    card.className = "insight-card";
+
+                    const top = document.createElement("div");
+                    top.className = "insight-top";
+
+                    const icon = document.createElement("span");
+                    icon.className = "insight-icon";
+                    icon.textContent = insight.icon || "▤";
+
+                    const pageRef = document.createElement("span");
+                    pageRef.textContent = `Page ${insight.page} ↗`;
+
+                    top.append(icon, pageRef);
+
+                    const label = document.createElement("p");
+                    label.textContent = insight.label;
+
+                    const value = document.createElement("h3");
+                    value.textContent = insight.value;
+
+                    card.append(top, label, value);
+                    card.addEventListener("click", () => {
+                        showExtractedPage(data, insight.page, insight.evidence || "");
+                    });
+
+                    insightsGrid.appendChild(card);
+                });
+            }
+
+            // 2. Summary
+            get("realSummaryText").textContent =
+                data.summary || `${data.page_count} pages processed.`;
+
+            // 3. Alerts / Scanned warning
+            const alertSection = get("realAlertSection");
+            const alertsList = get("realAlertsList");
+            alertsList.replaceChildren();
+
+            const alerts = Array.isArray(data.alerts) ? [...data.alerts] : [];
+            if (data.warning && Array.isArray(data.scanned_pages) && data.scanned_pages.length > 0) {
+                alerts.unshift({
+                    title: "⚠ Scanned pages detected",
+                    description: data.warning,
+                    amount: `Page ${data.scanned_pages[0]}`,
+                    page: data.scanned_pages[0]
+                });
+            }
+
+            if (alerts.length > 0) {
+                alertSection.hidden = false;
+                alerts.forEach(item => {
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "alert-card";
+
+                    const left = document.createElement("div");
+                    const title = document.createElement("strong");
+                    title.textContent = item.title;
+                    const desc = document.createElement("p");
+                    desc.textContent = item.description;
+                    left.append(title, desc);
+
+                    const right = document.createElement("strong");
+                    right.textContent = item.amount || `Page ${item.page}`;
+
+                    btn.append(left, right);
+                    btn.addEventListener("click", () => {
+                        showExtractedPage(data, item.page);
+                    });
+                    alertsList.appendChild(btn);
+                });
+            } else {
+                alertSection.hidden = true;
+            }
+
+            // 4. Clauses tab
+            const clausesList = get("realClausesList");
+            clausesList.replaceChildren();
+            if (Array.isArray(data.clauses) && data.clauses.length > 0) {
+                data.clauses.forEach(item => {
+                    const box = document.createElement("div");
+                    box.className = "clause";
+
+                    const h3 = document.createElement("h3");
+                    h3.textContent = item.title;
+
+                    const p = document.createElement("p");
+                    p.textContent = item.summary;
+
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "source-btn";
+                    btn.textContent = `Page ${item.page} ↗`;
+                    btn.addEventListener("click", () => {
+                        showExtractedPage(data, item.page, item.evidence || "");
+                    });
+
+                    box.append(h3, p, btn);
+                    clausesList.appendChild(box);
+                });
+            } else {
+                const empty = document.createElement("div");
+                empty.className = "empty-state";
+                const h3 = document.createElement("h3");
+                h3.textContent = "No specific clauses flagged";
+                const p = document.createElement("p");
+                p.textContent = "Review the extracted page text on the left or ask a question in Ask AI.";
+                empty.append(h3, p);
+                clausesList.appendChild(empty);
+            }
+
+            // 5. Timeline tab
+            const timelineList = get("realTimelineList");
+            timelineList.replaceChildren();
+            if (Array.isArray(data.timeline) && data.timeline.length > 0) {
+                data.timeline.forEach(item => {
+                    const row = document.createElement("div");
+                    row.className = "timeline-item";
+
+                    const h3 = document.createElement("h3");
+                    h3.textContent = item.date;
+
+                    const p = document.createElement("p");
+                    p.textContent = item.label;
+
+                    const btn = document.createElement("button");
+                    btn.type = "button";
+                    btn.className = "source-btn";
+                    btn.textContent = `Page ${item.page} ↗`;
+                    btn.addEventListener("click", () => {
+                        showExtractedPage(data, item.page, item.date || "");
+                    });
+
+                    row.append(h3, p, btn);
+                    timelineList.appendChild(row);
+                });
+            } else {
+                const row = document.createElement("div");
+                row.className = "timeline-item";
+                const h3 = document.createElement("h3");
+                h3.textContent = "No explicit dates found";
+                const p = document.createElement("p");
+                p.textContent = "No calendar dates or recurring monthly deadlines were detected in the extracted text.";
+                row.append(h3, p);
+                timelineList.appendChild(row);
+            }
+
+            // 6. Ask AI tab
+            const qSelect = get("realQuestionSelect");
+            qSelect.replaceChildren();
+            const suggested = Array.isArray(data.suggested_questions) && data.suggested_questions.length > 0
+                ? data.suggested_questions
+                : ["What is the main purpose of this document?"];
+            suggested.forEach(questionText => {
+                const opt = document.createElement("option");
+                opt.value = questionText;
+                opt.textContent = questionText;
+                qSelect.appendChild(opt);
+            });
+            get("realQuestionInput").value = "";
+            get("realAnswerBox").hidden = true;
+
+            // 7. Page selector in source viewer
+            const pageSelect = get("realPageSelect");
+            pageSelect.replaceChildren();
+            data.pages.forEach(page => {
+                const option = document.createElement("option");
+                option.value = page.page;
+                option.textContent = "Page " + page.page;
+                pageSelect.appendChild(option);
+            });
+
+            showExtractedPage(data, 1);
+        }
+
+        // SHOW ORIGINAL SOURCE PAGE & EXTRACTED TEXT
+
+        function showExtractedPage(data, pageNumber, highlightSnippet = "") {
+            if (!data || !Array.isArray(data.pages)) return;
+            const page = data.pages.find(item => item.page === pageNumber);
+            if (!page) return;
+
+            currentRealPage = pageNumber;
+            get("realPageSelect").value = String(pageNumber);
+            renderTextWithHighlight(get("realExtractedText"), page.text, highlightSnippet);
+            get("realPageNumber").textContent = `Page ${pageNumber} of ${data.page_count}`;
+            get("realPrevPage").disabled = pageNumber <= 1;
+            get("realNextPage").disabled = pageNumber >= data.page_count;
+            get("pageBadge").textContent = "Page " + pageNumber;
+
+            if (pdfURL) {
+                get("pdfViewer").src = pdfURL + "#page=" + pageNumber;
+            }
+        }
+
+        get("realPageSelect").addEventListener("change", () => {
+            if (currentAnalysisData) {
+                showExtractedPage(currentAnalysisData, Number(get("realPageSelect").value));
+            }
+        });
+
+        get("realPrevPage").addEventListener("click", () => {
+            if (currentAnalysisData && currentRealPage > 1) {
+                showExtractedPage(currentAnalysisData, currentRealPage - 1);
+            }
+        });
+
+        get("realNextPage").addEventListener("click", () => {
+            if (currentAnalysisData && currentRealPage < currentAnalysisData.page_count) {
+                showExtractedPage(currentAnalysisData, currentRealPage + 1);
+            }
+        });
+
+        // ASK AI OVER REAL UPLOADED DOCUMENT
+
+        async function askRealDocument() {
+            if (!currentAnalysisData || askInFlight) return;
+
+            const customQuestion = get("realQuestionInput").value.trim();
+            const question = customQuestion || get("realQuestionSelect").value;
+            if (!question) return;
+
+            if (askController) askController.abort();
+            const controller = new AbortController();
+            askController = controller;
+            const timeoutId = setTimeout(() => controller.abort(), ASK_TIMEOUT_MS);
+
+            askInFlight = true;
+            const askBtn = get("realAskBtn");
+            askBtn.disabled = true;
+            askBtn.textContent = "Finding answer...";
+
+            try {
+                const response = await fetch("/api/ask", {
+                    method: "POST",
+                    headers: { "Content-Type": "application/json" },
+                    body: JSON.stringify({
+                        question,
+                        pages: currentAnalysisData.pages,
+                        history: askHistory
+                    }),
+                    signal: controller.signal
+                });
+
+                if (!response.ok) {
+                    const detail = await parseErrorMessage(
+                        response,
+                        `Unable to answer (status ${response.status}).`
+                    );
+                    throw new Error(detail);
+                }
+
+                const result = await response.json();
+                askHistory.push({ role: "user", content: question });
+                askHistory.push({ role: "assistant", content: result.answer });
+                if (askHistory.length > 8) askHistory = askHistory.slice(-8);
+
+                get("realAnswerLabel").textContent = result.method || "Document answer";
+                get("realAnswerText").textContent = result.answer;
+                get("realAnswerBox").hidden = false;
+
+                const citedPage = Number(result.page) || 1;
+                const sourceBtn = get("realAnswerSource");
+                sourceBtn.textContent = `View source · Page ${citedPage} ↗`;
+                sourceBtn.onclick = () => {
+                    showExtractedPage(currentAnalysisData, citedPage, result.evidence || "");
+                };
+            } catch (error) {
+                const msg = error.name === "AbortError"
+                    ? "Request timed out. Please try again."
+                    : (error.message || "Unable to get an answer right now.");
+                get("realAnswerLabel").textContent = "Unable to answer";
+                get("realAnswerText").textContent = msg;
+                get("realAnswerBox").hidden = false;
+                get("realAnswerSource").onclick = null;
+            } finally {
+                clearTimeout(timeoutId);
+                askInFlight = false;
+                askBtn.disabled = false;
+                askBtn.textContent = "✦ Get answer";
+                if (askController === controller) {
+                    askController = null;
+                }
+            }
+        }
+
+        get("realAskBtn").addEventListener("click", askRealDocument);
+        get("realQuestionInput").addEventListener("keydown", event => {
+            if (event.key === "Enter") {
+                event.preventDefault();
+                askRealDocument();
+            }
+        });
 
         // RECEIVE THE PDF FROM THE UPLOAD PAGE
 
         window.addEventListener("message", event => {
-
             if (event.origin !== window.location.origin) return;
-
             if (event.source !== window.parent) return;
 
-            if (event.data?.type === "MORPH_DOCUMENT" &&
-                event.data.file instanceof File) {
-
+            if (event.data?.type === "MORPH_DOCUMENT" && event.data.file instanceof File) {
                 uploadedFile = event.data.file;
-
+                currentAnalysisData = null;
                 showUploadedDocument();
-
             }
-
         });
-
 
         // BACK TO UPLOAD PAGE
 
-        get("backBtn").addEventListener("click", () => {
+        function goBack() {
+            if (analyzeController) analyzeController.abort();
+            if (askController) askController.abort();
+            if (pdfURL) {
+                URL.revokeObjectURL(pdfURL);
+                pdfURL = null;
+            }
 
             if (window.parent !== window) {
-
                 window.parent.postMessage(
                     { type: "MORPH_BACK" },
                     window.location.origin
                 );
-
             } else {
-
                 window.location.href = "./index.html";
-
             }
+        }
 
+        get("backBtn").addEventListener("click", goBack);
+
+        document.addEventListener("keydown", event => {
+            if (event.key === "Escape" && window.parent !== window) {
+                goBack();
+            }
         });
-
 
         // RELEASE PDF PREVIEW MEMORY
 
         window.addEventListener("pagehide", () => {
-
-            if (pdfURL) URL.revokeObjectURL(pdfURL);
-
-        });
-// ====================================
-// CONNECT MORPHDOCS TO PYTHON BACKEND
-// ====================================
-
-let requestNumber = 0;
-
-async function analyzeRealDocument() {
-
-    if (!uploadedFile) return;
-
-    const request = ++requestNumber;
-
-    const resultBox = get("analysisEmpty");
-
-    resultBox.hidden = false;
-
-    resultBox.textContent = "Analyzing your document...";
-
-    get("analysisStatus").textContent = "Analyzing...";
-
-    get("engineBadge").textContent = "Local processing";
-
-    const formData = new FormData();
-
-    formData.append("file", uploadedFile);
-
-    try {
-
-        const response = await fetch("/api/analyze", {
-            method: "POST",
-            body: formData
+            if (pdfURL) {
+                URL.revokeObjectURL(pdfURL);
+                pdfURL = null;
+            }
         });
 
-        const data = await response.json();
-
-        if (!response.ok) {
-            throw new Error(data.detail || "Analysis failed");
-        }
-
-        if (request !== requestNumber || sampleMode) return;
-
-        displayDocumentResults(data);
-
-    } catch (error) {
-
-        if (request !== requestNumber || sampleMode) return;
-
-        resultBox.textContent = error.message;
-
-        get("analysisStatus").textContent = "Analysis failed";
-
-        get("engineBadge").textContent = "Error";
-
-        console.error(error);
-
-    }
-
-}
-
-
-// ====================================
-// DISPLAY DOCUMENT RESULTS
-// ====================================
-
-function displayDocumentResults(data) {
-
-    get("analysisStatus").textContent = "Analysis complete";
-
-    get("engineBadge").textContent = "Text extraction";
-
-    get("documentMeta").textContent =
-        data.page_count + " pages";
-
-    const resultBox = get("analysisEmpty");
-
-    resultBox.replaceChildren();
-
-    resultBox.style.textAlign = "left";
-
-    resultBox.style.display = "block";
-
-    const title = document.createElement("h2");
-
-    title.textContent = "Document overview";
-
-    resultBox.appendChild(title);
-
-
-    const overview = document.createElement("p");
-
-    overview.textContent =
-        `${data.page_count} pages processed. ` +
-        `${data.insights.length} supported details identified.`;
-
-    resultBox.appendChild(overview);
-
-
-    const grid = document.createElement("div");
-
-    grid.style.display = "grid";
-
-    grid.style.gridTemplateColumns =
-        "repeat(auto-fit, minmax(150px, 1fr))";
-
-    grid.style.gap = "15px";
-
-    grid.style.marginTop = "20px";
-
-
-    data.insights.forEach(insight => {
-
-        const card = document.createElement("button");
-
-        card.type = "button";
-
-        card.style.background = "#ffffff";
-
-        card.style.border = "1px solid #dce4d8";
-
-        card.style.padding = "20px";
-
-        card.style.borderRadius = "14px";
-
-        card.style.cursor = "pointer";
-
-        card.style.textAlign = "left";
-
-
-        const label = document.createElement("p");
-
-        label.textContent = insight.label;
-
-
-        const value = document.createElement("h2");
-
-        value.textContent = insight.value;
-
-        value.style.color = "#204b37";
-
-
-        const source = document.createElement("small");
-
-        source.textContent = "View source · Page " + insight.page;
-
-
-        card.append(label, value, source);
-
-        card.addEventListener("click", () => {
-
-            showExtractedPage(data, insight.page);
-
-        });
-
-        grid.appendChild(card);
-
-    });
-
-    resultBox.appendChild(grid);
-
-
-    if (data.insights.length === 0) {
-
-        const note = document.createElement("p");
-
-        note.textContent =
-            "No matching key details found. Extracted text is available below.";
-
-        resultBox.appendChild(note);
-
-    }
-
-
-    // Page selector
-
-    const select = document.createElement("select");
-
-    select.style.padding = "10px";
-
-    select.style.marginTop = "20px";
-
-    select.id = "extractedPageSelect";
-
-    select.setAttribute("aria-label", "Select document page");
-
-
-    data.pages.forEach(page => {
-
-        const option = document.createElement("option");
-
-        option.value = page.page;
-
-        option.textContent = "Page " + page.page;
-
-        select.appendChild(option);
-
-    });
-
-    resultBox.appendChild(select);
-
-
-    // Original extracted text
-
-    const textBox = document.createElement("pre");
-
-    textBox.id = "extractedText";
-
-    textBox.style.whiteSpace = "pre-wrap";
-
-    textBox.style.overflowWrap = "anywhere";
-
-    textBox.style.fontFamily = "inherit";
-
-    textBox.style.lineHeight = "1.8";
-
-    textBox.style.background = "#ffffff";
-
-    textBox.style.padding = "20px";
-
-    textBox.style.borderRadius = "12px";
-
-    textBox.style.maxHeight = "350px";
-
-    textBox.style.overflowY = "auto";
-
-    resultBox.appendChild(textBox);
-
-
-    select.addEventListener("change", () => {
-
-        showExtractedPage(data, Number(select.value));
-
-    });
-
-    showExtractedPage(data, 1);
-
-}
-
-
-// ====================================
-// SHOW ORIGINAL SOURCE PAGE
-// ====================================
-
-function showExtractedPage(data, pageNumber) {
-
-    const page = data.pages.find(
-        item => item.page === pageNumber
-    );
-
-    if (!page) return;
-
-    get("extractedPageSelect").value = pageNumber;
-
-    get("extractedText").textContent =
-        page.text || "No extractable text found. OCR may be required.";
-
-    get("pageBadge").textContent = "Page " + pageNumber;
-
-    if (pdfURL) {
-
-        get("pdfViewer").src =
-            pdfURL + "#page=" + pageNumber;
-
-    }
-
-}
     </script>
 
 </body>
